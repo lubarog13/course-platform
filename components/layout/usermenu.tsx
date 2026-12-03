@@ -2,7 +2,7 @@
 
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { CircleUserRound, User as UserIcon, DockIcon, FileTextIcon, LogInIcon, MessageCircleIcon } from "lucide-react";
+import { CircleUserRound, User as UserIcon, DockIcon, FileTextIcon, LogInIcon, MessageCircleIcon, ChartBarIcon } from "lucide-react";
 import { SignOutLink } from "../auth/SignOutLink";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -27,6 +27,12 @@ export function UserMenu() {
               <Link href="/user/profile" className="py-2 flex items-center gap-2 whitespace-nowrap">
                 <UserIcon className="w-4 h-4" />
                 Профиль
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem>
+              <Link href="/user/dashboard" className="py-2 flex items-center gap-2 whitespace-nowrap">
+                <ChartBarIcon className="w-4 h-4" />
+                Статистика
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem>

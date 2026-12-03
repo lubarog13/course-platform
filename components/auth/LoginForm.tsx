@@ -27,6 +27,11 @@ export function LoginForm() {
       ? "Аккаунт создан. Подтвердите email по ссылке из письма, затем войдите."
       : null,
   );
+  const [success, setSuccess] = useState<string | null>(
+    params.get("reset") === "1"
+      ? "Пароль обновлён. Войдите с новым паролем."
+      : null,
+  );
   const [needsVerification, setNeedsVerification] = useState(
     params.get("registered") === "1",
   );
@@ -43,6 +48,7 @@ export function LoginForm() {
   async function onSubmit(values: z.infer<typeof signInSchema>) {
     setIsLoading(true);
     setError(null);
+    setSuccess(null);
     setNeedsVerification(false);
     try {
       const result = await loginAction(values);
@@ -89,6 +95,11 @@ export function LoginForm() {
 
   return (
     <>
+      {success ? (
+        <p className="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-100">
+          {success}
+        </p>
+      ) : null}
       {error && (
         <p
           className={`mb-3 rounded-lg border px-3 py-2 text-sm ${

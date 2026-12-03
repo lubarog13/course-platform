@@ -83,7 +83,7 @@ export function PublicUserProfile({
               <div className="mt-4">
                 <span className="text-medium mr-3">Контакты:</span>
                 {user.email ? <a href={`mailto:${user.email}`} className="text-muted-foreground mr-3"><Mail className="inline-block size-4" /> {user.email}</a> : null}
-                {user.phone ? <a href={`tel:${user.phone}`} className="text-muted-foreground mr-3"><Phone className="inline-block size-4" /> {user.phone}</a> : null}
+                {user.phone && user.role !== "student" ? <a href={`tel:${user.phone}`} className="text-muted-foreground mr-3"><Phone className="inline-block size-4" /> {user.phone}</a> : null}
               </div>
             ) : null}
         </div>

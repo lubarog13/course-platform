@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CourseListQuery } from "@/app/lib/courses";
 
 import {
@@ -18,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { CourseLevel } from "@prisma/client";
+import { cn } from "@/lib/utils";
+import { useSession } from "next-auth/react";
 
 type TagOption = {
   tag: string;
@@ -78,7 +80,8 @@ export default function FiltersModal({
   const [tags, setTags] = useState<TagOption[]>([]);
   const [categories, setCategories] = useState<{ name: string, slug: string }[]>([]);
   const [loading, setLoading] = useState(true);
-
+  const {data: session} = useSession();
+  const isStudent = session?.user?.role === "student";
   useEffect(() => {
     const controller = new AbortController();
 
@@ -146,6 +149,12 @@ export default function FiltersModal({
     });
   };
 
+  const handlePublishedChange = (published: string | null | undefined) => {
+    setFilters({
+      ...filters,
+      published: published ? "1" : undefined,
+    });
+  };
   const handleLevelClick = (level: CourseLevel | null) => {
     setFilters({
       ...filters,
@@ -165,15 +174,25 @@ export default function FiltersModal({
       search: undefined,
       sort: undefined,
       order: undefined,
+      published: undefined,
     });
   };
+
+  const filtersCount = useMemo(() => {
+    const filterValues = {...filters};
+    delete filterValues.sort;
+    delete filterValues.order;
+    delete filterValues.published;
+    filterValues.needEnrollment = filterValues.needEnrollment === false ? true : undefined;
+    return Object.values(filterValues).filter(Boolean).length;
+  }, [filters]);
 
   return (
     <Dialog>
       <DialogTrigger
         render={
-          <Button variant="outline" size="icon">
-            <Funnel className="h-4 w-4" />
+          <Button variant="outline" size="default" className={cn("flex items-center gap-1 rounded-full", filtersCount > 0 && "bg-gray-100 dark:bg-gray-900")}>
+            <Funnel className="h-4 w-4" /> {filtersCount > 0 && <span className="text-sm rounded-full bg-primary text-primary-foreground px-2">{filtersCount}</span>}
           </Button>
         }
       />
@@ -251,6 +270,12 @@ export default function FiltersModal({
               <Switch id="enroll-mode" checked={filters.needEnrollment === false} onCheckedChange={() => handleEnrollModeChange(filters.needEnrollment === false)} />
               <Label htmlFor="enroll-mode">Без записи</Label>
             </div>
+            {!isStudent && (
+              <div className="flex items-center mt-2 space-x-2 cursor-pointer">
+                <Switch id="published" checked={filters.published === "1"} onCheckedChange={() => handlePublishedChange(filters.published === "1" ? undefined : "1")} />
+                <Label htmlFor="published">Опубликованные</Label>
+              </div>
+            )}
             </div>
         </div>
         <DialogFooter className="mt-auto">

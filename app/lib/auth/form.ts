@@ -6,6 +6,38 @@ export const signInSchema = object({
   password: z.string({error: "Пароль не может быть пустым"}).min(1, "Заполните пароль"),
 })
 
+export const forgotPasswordSchema = object({
+  email: z
+    .string({ error: "Email не может быть пустым" })
+    .min(1, "Email не может быть пустым")
+    .email("Неверный email"),
+});
+
+const passwordRules = (password: string) => {
+  if (password.length < 8) return false;
+  if (!/[A-Za-zА-Яа-яЁё]/.test(password)) return false;
+  if (!/[0-9]/.test(password)) return false;
+  return !/^\s*$/.test(password);
+};
+
+export const resetPasswordSchema = object({
+  password: z
+    .string({ error: "Пароль не может быть пустым" })
+    .min(1, "Заполните пароль"),
+  confirmPassword: z
+    .string({ error: "Подтверждение пароля не может быть пустым" })
+    .min(1, "Заполните подтверждение пароля"),
+})
+  .refine((data) => passwordRules(data.password), {
+    path: ["password"],
+    message:
+      "Пароль должен быть не менее 8 символов, содержать буквы и цифры",
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Пароли не совпадают",
+  });
+
 const emptyToNull = (value: unknown) => {
   if (value === undefined || value === null) return null;
   if (typeof value === "string" && value.trim() === "") return null;

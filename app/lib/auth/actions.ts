@@ -2,12 +2,20 @@
 
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
-import { signInSchema } from "@/app/lib/auth/form";
+import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  signInSchema,
+} from "@/app/lib/auth/form";
 import { Prisma, User } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
 import { UserDetails } from "@/app/lib/models";
 import { hashPassword, verifyPassword } from "@/app/lib/auth/password";
 import { sendEmailVerification } from "@/app/lib/auth/email-verification";
+import {
+  requestPasswordReset,
+  resetPasswordWithToken,
+} from "@/app/lib/auth/password-reset";
 export type SignUpParams = {
   email: string;
   password: string;
@@ -148,6 +156,39 @@ export async function signUpAction(params: SignUpParams): Promise<{ ok: true } |
     }
     throw error;
   }
+}
+
+export async function requestPasswordResetAction(input: {
+  email: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Неверный email" };
+  }
+  return requestPasswordReset(parsed.data.email);
+}
+
+export async function resetPasswordAction(input: {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!input.token?.trim()) {
+    return { ok: false, error: "Ссылка недействительна или устарела" };
+  }
+  const parsed = resetPasswordSchema.safeParse({
+    password: input.password,
+    confirmPassword: input.confirmPassword,
+  });
+  if (!parsed.success) {
+    const message =
+      parsed.error.issues[0]?.message ?? "Проверьте введённые данные";
+    return { ok: false, error: message };
+  }
+  return resetPasswordWithToken({
+    token: input.token,
+    password: parsed.data.password,
+  });
 }
 
 /** Повторная отправка: email + пароль (сессии ещё нет). */

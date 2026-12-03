@@ -85,7 +85,7 @@ export function CourseGrid({ forceRefresh = false, category = undefined }: {forc
     const queryPageSize = newQueryParams.get("pageSize") ?? 9;
     const sort = newQueryParams.get("sort") ?? "publishedAt";
     const order = newQueryParams.get("order") ?? "desc";
-    const published = newQueryParams.get("published") ?? "1";
+    const published = newQueryParams.get("published") ?? undefined;
     const level = newQueryParams.get("level") ?? undefined;
     const paramCategory = category ?? newQueryParams.get("category") ?? undefined;
     const instructor = newQueryParams.get("instructor") ?? undefined;
