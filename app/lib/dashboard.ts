@@ -1,6 +1,11 @@
 import type { EnrollmentStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
 
+const COURSE_PROGRESS_LIMIT = 6;
+
+const ACTIVE_STATUSES: EnrollmentStatus[] = ["enrolled", "in_progress"];
+const COMPLETED_STATUSES: EnrollmentStatus[] = ["completed"];
+
 export const COURSE_PIE_KEYS = [
   "completed",
   "certificate",
@@ -22,32 +27,90 @@ export type CoursePieStats = {
   items: CoursePieItem[];
 };
 
+export type CourseBarItem = {
+  courseId: number;
+  name: string;
+  progress: number;
+  status: EnrollmentStatus;
+};
+
+export type CourseBarStats = {
+  items: CourseBarItem[];
+};
+
+export type CoursePointsItem = {
+  courseId: number;
+  slug: string;
+  name: string;
+  progress: number;
+  status: EnrollmentStatus;
+  deadline: string | null;
+  earnedPoints: number;
+  maxPoints: number;
+};
+
+export type CoursePointsStats = {
+  items: CoursePointsItem[];
+};
+
+export type StudentCourseDashboardStats = {
+  pie: CoursePieStats;
+  progress: CourseBarStats;
+  courses: CoursePointsStats;
+  courseTable: CourseTableItem[];
+};
+
 type CoursePieRow = {
   status: EnrollmentStatus;
   deadline: Date | null;
   certificate: { revokedAt: Date | null } | null;
 };
 
+export type CourseTableItem = {
+  id: number;
+  name: string;
+  slug: string;
+  maxPoints: number;
+  earnedPoints: number;
+  status: EnrollmentStatus;
+  deadline: string | null;
+  certificate: { revokedAt: Date | null } | null;
+  /** Время в курсе, минуты */
+  timeSpent: number;
+};
+
+type DateRange = {
+  from?: Date;
+  to?: Date;
+};
+
+
 /** Курсы студента по взаимоисключающим состояниям для круговой диаграммы. */
 export async function getStudentCoursePie(
   userId: number,
-  range: { from?: Date; to?: Date } = {},
+  range: DateRange = {},
 ): Promise<CoursePieStats> {
-  const where: Prisma.UserCourseWhereInput = { userId };
-  if (range.from || range.to) {
-    where.startDate = {
-      ...(range.from ? { gte: range.from } : {}),
-      ...(range.to ? { lte: range.to } : {}),
-    };
-  }
+  const where: Prisma.UserCourseWhereInput = {
+    userId,
+    ...(range.from || range.to
+      ? {
+          createdAt: {
+            ...(range.from ? { gte: range.from } : {}),
+            ...(range.to ? { lte: range.to } : {}),
+          },
+        }
+      : {}),
+  };
 
   const courses = await prisma.userCourse.findMany({
     where,
     select: {
       status: true,
       deadline: true,
+      createdAt: true,
       certificate: { select: { revokedAt: true } },
     },
+    orderBy: { createdAt: "asc" },
   });
 
   const counts = Object.fromEntries(
@@ -60,10 +123,283 @@ export async function getStudentCoursePie(
     if (bucket) counts[bucket] += 1;
   }
 
+  const minDate = courses[0]?.createdAt ?? null;
+
   return {
-    from: range.from?.toISOString() ?? null,
-    to: range.to?.toISOString() ?? null,
+    from: range.from?.toISOString() ?? minDate?.toISOString() ?? null,
+    to: range.to?.toISOString() ?? new Date().toISOString(),
     items: COURSE_PIE_KEYS.map((key) => ({ key, value: counts[key] })),
+  };
+}
+
+/**
+ * Процент прохождения до 6 курсов:
+ * сначала активные (enrolled / in_progress), затем недавние завершённые.
+ */
+export async function getStudentCourseProgressBars(
+  userId: number,
+  limit = COURSE_PROGRESS_LIMIT,
+): Promise<CourseBarStats> {
+  const select = {
+    courseId: true,
+    progress: true,
+    status: true,
+    lastAccessedAt: true,
+    endDate: true,
+    updatedAt: true,
+    course: { select: { name: true } },
+  } satisfies Prisma.UserCourseSelect;
+
+  const [active, completed] = await Promise.all([
+    prisma.userCourse.findMany({
+      where: { userId, status: { in: ACTIVE_STATUSES } },
+      select,
+      orderBy: [
+        { lastAccessedAt: { sort: "desc", nulls: "last" } },
+        { updatedAt: "desc" },
+      ],
+      take: limit,
+    }),
+    prisma.userCourse.findMany({
+      where: { userId, status: { in: COMPLETED_STATUSES } },
+      select,
+      orderBy: [
+        { endDate: { sort: "desc", nulls: "last" } },
+        { updatedAt: "desc" },
+      ],
+      take: limit,
+    }),
+  ]);
+
+  const items: CourseBarItem[] = active.map(toBarItem);
+
+  if (items.length < limit) {
+    const activeIds = new Set(items.map((item) => item.courseId));
+    for (const row of completed) {
+      if (activeIds.has(row.courseId)) continue;
+      items.push(toBarItem(row));
+      if (items.length >= limit) break;
+    }
+  }
+
+  return { items };
+}
+
+/**
+ * Полный список курсов студента с набранными и максимальными баллами.
+ * Активные сверху, затем остальные по последнему доступу.
+ */
+export async function getStudentCoursePointsList(
+  userId: number,
+): Promise<CoursePointsStats> {
+  const enrollments = await prisma.userCourse.findMany({
+    where: {
+      userId,
+      status: { not: "dropped" },
+    },
+    select: {
+      courseId: true,
+      progress: true,
+      status: true,
+      deadline: true,
+      lastAccessedAt: true,
+      updatedAt: true,
+      course: { select: { name: true, slug: true } },
+    },
+    orderBy: [
+      { lastAccessedAt: { sort: "desc", nulls: "last" } },
+      { updatedAt: "desc" },
+    ],
+  });
+
+  if (enrollments.length === 0) {
+    return { items: [] };
+  }
+
+  const courseIds = enrollments.map((row) => row.courseId);
+  const lessonWhere = {
+    deletedAt: null,
+    coursePart: { courseId: { in: courseIds }, deletedAt: null },
+  } as const;
+
+  const [lessons, userLessons] = await Promise.all([
+    prisma.lesson.findMany({
+      where: lessonWhere,
+      select: {
+        points: true,
+        coursePart: { select: { courseId: true } },
+      },
+    }),
+    prisma.userLesson.findMany({
+      where: { userId, lesson: lessonWhere },
+      select: {
+        points: true,
+        lesson: { select: { coursePart: { select: { courseId: true } } } },
+      },
+    }),
+  ]);
+
+  const maxPointsByCourse = new Map<number, number>();
+  for (const lesson of lessons) {
+    const id = lesson.coursePart.courseId;
+    maxPointsByCourse.set(id, (maxPointsByCourse.get(id) ?? 0) + lesson.points);
+  }
+
+  const earnedPointsByCourse = new Map<number, number>();
+  for (const row of userLessons) {
+    const id = row.lesson.coursePart.courseId;
+    earnedPointsByCourse.set(
+      id,
+      (earnedPointsByCourse.get(id) ?? 0) + row.points,
+    );
+  }
+
+  const active = enrollments.filter((row) =>
+    ACTIVE_STATUSES.includes(row.status),
+  );
+  const rest = enrollments.filter(
+    (row) => !ACTIVE_STATUSES.includes(row.status),
+  );
+  const ordered = [...active, ...rest];
+
+  return {
+    items: ordered.map((row) => ({
+      courseId: row.courseId,
+      slug: row.course.slug,
+      name: row.course.name,
+      progress:
+        row.status === "completed"
+          ? 100
+          : Math.min(100, Math.max(0, row.progress)),
+      status: row.status,
+      deadline: row.deadline?.toISOString() ?? null,
+      earnedPoints: earnedPointsByCourse.get(row.courseId) ?? 0,
+      maxPoints: maxPointsByCourse.get(row.courseId) ?? 0,
+    })),
+  };
+}
+
+/** Полный список курсов для табличной статистики: баллы, время, сертификат. */
+export async function getStudentCourseTable(
+  userId: number,
+): Promise<CourseTableItem[]> {
+  const enrollments = await prisma.userCourse.findMany({
+    where: {
+      userId,
+      status: { not: "dropped" },
+    },
+    select: {
+      courseId: true,
+      status: true,
+      deadline: true,
+      lastAccessedAt: true,
+      updatedAt: true,
+      course: { select: { name: true, slug: true } },
+      certificate: { select: { revokedAt: true } },
+    },
+    orderBy: [
+      { lastAccessedAt: { sort: "desc", nulls: "last" } },
+      { updatedAt: "desc" },
+    ],
+  });
+
+  if (enrollments.length === 0) return [];
+
+  const courseIds = enrollments.map((row) => row.courseId);
+  const lessonWhere = {
+    deletedAt: null,
+    coursePart: { courseId: { in: courseIds }, deletedAt: null },
+  } as const;
+
+  const [lessons, userLessons] = await Promise.all([
+    prisma.lesson.findMany({
+      where: lessonWhere,
+      select: {
+        points: true,
+        coursePart: { select: { courseId: true } },
+      },
+    }),
+    prisma.userLesson.findMany({
+      where: { userId, lesson: lessonWhere },
+      select: {
+        points: true,
+        timeSpentSeconds: true,
+        lesson: { select: { coursePart: { select: { courseId: true } } } },
+      },
+    }),
+  ]);
+
+  const maxPointsByCourse = new Map<number, number>();
+  for (const lesson of lessons) {
+    const id = lesson.coursePart.courseId;
+    maxPointsByCourse.set(id, (maxPointsByCourse.get(id) ?? 0) + lesson.points);
+  }
+
+  const earnedPointsByCourse = new Map<number, number>();
+  const timeSpentByCourse = new Map<number, number>();
+  for (const row of userLessons) {
+    const id = row.lesson.coursePart.courseId;
+    earnedPointsByCourse.set(
+      id,
+      (earnedPointsByCourse.get(id) ?? 0) + row.points,
+    );
+    timeSpentByCourse.set(
+      id,
+      (timeSpentByCourse.get(id) ?? 0) + row.timeSpentSeconds,
+    );
+  }
+
+  const active = enrollments.filter((row) =>
+    ACTIVE_STATUSES.includes(row.status),
+  );
+  const rest = enrollments.filter(
+    (row) => !ACTIVE_STATUSES.includes(row.status),
+  );
+
+  return [...active, ...rest].map((row) => {
+    const seconds = timeSpentByCourse.get(row.courseId) ?? 0;
+    return {
+      id: row.courseId,
+      name: row.course.name,
+      slug: row.course.slug,
+      maxPoints: maxPointsByCourse.get(row.courseId) ?? 0,
+      earnedPoints: earnedPointsByCourse.get(row.courseId) ?? 0,
+      status: row.status,
+      deadline: row.deadline?.toISOString() ?? null,
+      certificate: row.certificate,
+      timeSpent: Math.round(seconds / 60),
+    };
+  });
+}
+
+export async function getStudentCourseDashboard(
+  userId: number,
+  range: DateRange = {},
+): Promise<StudentCourseDashboardStats> {
+  const [pie, progress, courses, courseTable] = await Promise.all([
+    getStudentCoursePie(userId, range),
+    getStudentCourseProgressBars(userId),
+    getStudentCoursePointsList(userId),
+    getStudentCourseTable(userId),
+  ]);
+  return { pie, progress, courses, courseTable };
+}
+
+function toBarItem(row: {
+  courseId: number;
+  progress: number;
+  status: EnrollmentStatus;
+  course: { name: string };
+}): CourseBarItem {
+  const progress =
+    row.status === "completed"
+      ? 100
+      : Math.min(100, Math.max(0, row.progress));
+  return {
+    courseId: row.courseId,
+    name: row.course.name,
+    progress: progress || 0.1,
+    status: row.status,
   };
 }
 

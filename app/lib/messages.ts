@@ -12,10 +12,10 @@ import { isCourseStaff } from "./enrollment";
 
 export type Receiver = {
   id: number;
-  name: string;
-  surname: string;
+    name: string;
+    surname: string;
   patronymic: string | null;
-  email: string;
+    email: string;
   phone: string | null;
   role: Role | string;
   roleDescription?: string
@@ -24,7 +24,7 @@ export type Receiver = {
 export type MessageDto = Message & {
   sender: Pick<Receiver, "id" | "name" | "surname" | "patronymic" | "role">;
   receiver: Pick<Receiver, "id" | "name" | "surname" | "patronymic" | "role">;
-  attachments: Attachment[];
+    attachments: Attachment[];
 };
 
 export type ConversationDto = {

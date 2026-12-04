@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prismaErrorResponse } from "@/app/lib/api";
 import { jsonError } from "@/app/lib/courses";
-import { getStudentCoursePie } from "@/app/lib/dashboard";
+import { getStudentCourseDashboard } from "@/app/lib/dashboard";
 
 export const dynamic = "force-dynamic";
 
-/** Статусы курсов текущего пользователя для круговой диаграммы. */
+/** Статусы и прогресс курсов текущего пользователя для дашборда. */
 export async function GET(request: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -20,7 +20,10 @@ export async function GET(request: NextRequest) {
       return jsonError("Параметр from не может быть позже to", 400);
     }
 
-    const stats = await getStudentCoursePie(Number(session.user.id), { from, to });
+    const stats = await getStudentCourseDashboard(Number(session.user.id), {
+      from,
+      to,
+    });
     return NextResponse.json(stats);
   } catch (error) {
     return prismaErrorResponse(error, "Статистика курсов");
