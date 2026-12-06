@@ -120,6 +120,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
   const first = parts[0];
   return NextResponse.json({
+    courseId: first?.course_id ?? course.id,
     courseName: first?.course_name ?? course.name,
     courseProgress: first?.course_progress ?? enrollment?.progress ?? 0,
     courseStatus: first?.course_status ?? enrollment?.status ?? null,

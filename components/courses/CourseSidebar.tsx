@@ -13,7 +13,7 @@ import {
     ItemTitle,
   } from "@/components/ui/item";
 import { BookOpenText, SquarePlay, PenLine, CircleDashedCheck } from "lucide-react";
-export default function CourseSidebar({courseParts, courseName, openedLessonId, canEdit, onLessonClick}: {courseParts: CoursePartDto[], courseName: string, openedLessonId: number | null, canEdit: boolean, onLessonClick: (lessonId: number | null) => void}) {
+export default function CourseSidebar({courseParts, courseName, courseId, openedLessonId, canEdit, onLessonClick}: {courseParts: CoursePartDto[], courseName: string, courseId: number, openedLessonId: number | null, canEdit: boolean, onLessonClick: (lessonId: number | null) => void}) {
     const [openedIndex, setOpenedIndex] = useState<number | null>(null);
     const router = useRouter();
     const openLessonChange = () => {
@@ -106,6 +106,16 @@ export default function CourseSidebar({courseParts, courseName, openedLessonId, 
                             </CollapsibleContent>
                         </Collapsible>
                 ))}
+                {canEdit && (
+                    <Item className="cursor-pointer items-start bg-gray-100 dark:bg-gray-800 rounded-lg p-2" onClick={() => router.push(`/editor?type=course&courseId=${courseId}`)}>
+                    <ItemMedia variant="icon">
+                        <PlusCircle className="w-10 h-10" />
+                    </ItemMedia>
+                    <ItemContent>
+                        <ItemTitle>Добавить раздел</ItemTitle>
+                    </ItemContent>
+                </Item>
+                )}
             </div>
         </div>
     );

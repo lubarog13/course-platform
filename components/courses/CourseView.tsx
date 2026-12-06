@@ -52,6 +52,7 @@ export default function CourseView() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [courseName, setCourseName] = useState<string | null>(null);
+    const [courseId, setCourseId] = useState<number | null>(null);
     const [courseParts, setCourseParts] = useState<CoursePartDto[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -82,6 +83,7 @@ export default function CourseView() {
                 throw new Error("Некорректный ответ сервера");
             }
             setCourseName(data.courseName);
+            setCourseId(data.courseId);
             setCourseParts(data.parts);
             setCanEdit(Boolean(data.canEdit));
             const lessons = (data.parts as CoursePartDto[]).flatMap(
@@ -188,7 +190,8 @@ export default function CourseView() {
                 </DrawerHeader>
                 <DrawerContent>
                     <div className="flex-1 overflow-y-auto overflow-x-hidden p-4">
-                    <CourseSidebar  courseParts={courseParts} courseName={courseName ?? ""} openedLessonId={openedLessonId} canEdit={canEdit} onLessonClick={selectLesson} />
+                    <CourseSidebar  courseParts={courseParts} 
+                    courseName={courseName ?? ""} courseId={courseId || 0} openedLessonId={openedLessonId} canEdit={canEdit} onLessonClick={selectLesson} />
                     </div>
                     <DrawerFooter>
                         <DrawerClose render={<Button className="cursor-pointer bg-black text-white hover:bg-gray-800 dark:hover:bg-gray-200 dark:bg-white dark:text-black">

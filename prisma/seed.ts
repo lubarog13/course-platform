@@ -587,6 +587,290 @@ const rimlyanamParts: PartSeed[] = [
   },
 ];
 
+const evangeliyaParts: PartSeed[] = [
+  {
+    sortOrder: 1,
+    name: "Недели 1–2. Четыре Евангелия и синоптический подход",
+    description:
+      "**Ключевые тексты:** Мк. 1:1–15; Мф. 5–7; Лк. 1:1–4\n\nЗнакомство с жанром Евангелия, историческим контекстом и особенностями Матфея и Марка.",
+    lessons: [
+      {
+        sortOrder: 1,
+        type: "video",
+        name: "Видеолекция: как читать четыре Евангелия",
+        description:
+          "Общий сюжет четырёх Евангелий, их аудитория и значение внимательного сравнения текстов.",
+        durationSeconds: 30 * 60,
+        videoTitle: "Евангелия — недели 1–2: введение и синоптики",
+      },
+      {
+        sortOrder: 2,
+        type: "text",
+        name: "Конспект: Матфей и Марк",
+        description:
+          "Царство Небесное у Матфея и динамичный рассказ о служении Иисуса у Марка.",
+        durationSeconds: 25 * 60,
+        textContent: `## Матфей и Марк: два взгляда на служение Иисуса
+
+### Евангелие от Матфея
+Матфей связывает историю Иисуса с надеждой Израиля и часто обращается к Писанию. В Нагорной проповеди (Мф. 5–7) собраны наставления о Царстве Небесном, праведности и отношениях с ближними.
+
+### Евангелие от Марка
+Марк начинает рассказ с общественного служения Иисуса. Темп повествования подчёркивает действия, встречи и путь учеников; центральное место занимает вопрос о том, кем является Иисус и что означает следовать за Ним.
+
+### Для сравнения
+Прочитайте Мф. 8:23–27 и Мк. 4:35–41. Отметьте общие события и детали, которые каждый рассказчик выделяет особо. Сравнение помогает видеть акценты текста, не сводя Евангелия к одному пересказу.`,
+      },
+      {
+        sortOrder: 3,
+        type: "test",
+        name: "Тест: Матфей, Марк и синоптическое чтение",
+        description: "Проверка понимания жанра и акцентов первых двух Евангелий.",
+        points: 10,
+        passingScore: 7,
+        durationSeconds: 15 * 60,
+        timeLimitSeconds: 15 * 60,
+        maxAttempts: 3,
+        questions: [
+          {
+            sortOrder: 1,
+            type: "single_choice",
+            score: 3,
+            question: "Какие Евангелия обычно называют синоптическими?",
+            options: [
+              { sortOrder: 1, text: "Матфея, Марка и Луки", isCorrect: true },
+              { sortOrder: 2, text: "Матфея, Луки и Иоанна", isCorrect: false },
+              { sortOrder: 3, text: "Марка, Луки и Иоанна", isCorrect: false },
+              { sortOrder: 4, text: "Все четыре Евангелия", isCorrect: false },
+            ],
+          },
+          {
+            sortOrder: 2,
+            type: "single_choice",
+            score: 3,
+            question: "Какую тему особенно раскрывает Нагорная проповедь в Мф. 5–7?",
+            options: [
+              { sortOrder: 1, text: "Путешествия Павла", isCorrect: false },
+              {
+                sortOrder: 2,
+                text: "Наставления о жизни в Царстве Небесном",
+                isCorrect: true,
+              },
+              { sortOrder: 3, text: "Историю римских императоров", isCorrect: false },
+              { sortOrder: 4, text: "Устройство Иерусалимского храма", isCorrect: false },
+            ],
+          },
+          {
+            sortOrder: 3,
+            type: "single_choice",
+            score: 4,
+            question: "Для чего полезно сопоставлять параллельные эпизоды Евангелий?",
+            options: [
+              {
+                sortOrder: 1,
+                text: "Чтобы заметить общие события и особые акценты каждого автора",
+                isCorrect: true,
+              },
+              { sortOrder: 2, text: "Чтобы заменить чтение одного Евангелия другим", isCorrect: false },
+              { sortOrder: 3, text: "Чтобы установить точный порядок каждой беседы", isCorrect: false },
+              { sortOrder: 4, text: "Чтобы исключить различия повествований", isCorrect: false },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    sortOrder: 2,
+    name: "Недели 3–4. Лука, притчи и Царство Божие",
+    description:
+      "**Ключевые тексты:** Лк. 4:16–30; 10:25–37; 15:1–32\n\nИзучение повествовательных акцентов Луки, притч Иисуса и тем милосердия, покаяния и ученичества.",
+    lessons: [
+      {
+        sortOrder: 1,
+        type: "video",
+        name: "Видеолекция: Евангелие от Луки",
+        description:
+          "Структура Евангелия, внимание к людям на обочине общества и путь Иисуса к Иерусалиму.",
+        durationSeconds: 32 * 60,
+        videoTitle: "Евангелия — недели 3–4: Лука и притчи",
+      },
+      {
+        sortOrder: 2,
+        type: "text",
+        name: "Практикум: читаем притчи Луки",
+        description:
+          "Наблюдение за сюжетом и неожиданным поворотом в притчах о милосердии и прощении.",
+        durationSeconds: 25 * 60,
+        textContent: `## Как читать притчи
+
+Притча — краткий рассказ, который приглашает слушателя увидеть знакомую ситуацию по-новому. При чтении полезно сначала заметить ход сюжета и реакцию персонажей, а затем определить, какой неожиданный поворот раскрывает главный смысл.
+
+### Притча о добром самарянине (Лк. 10:25–37)
+Вопрос «кто мой ближний?» получает ответ через действие человека, которого слушатели могли считать чужим. В центре рассказа — сострадание, ставшее конкретной помощью.
+
+### Притчи о потерянном (Лк. 15)
+Овца, монета и младший сын показывают радость обретения потерянного. Старший сын помогает увидеть ещё один вопрос: готов ли человек разделить радость о возвращении другого?
+
+### Задание
+Выберите одну притчу из Лк. 10 или Лк. 15. Выпишите её поворотный момент и сформулируйте, какой вопрос она ставит перед слушателем.`,
+      },
+      {
+        sortOrder: 3,
+        type: "test",
+        name: "Тест: Лука и притчи",
+        description: "Самопроверка по темам милосердия, прощения и чтения притч.",
+        points: 10,
+        passingScore: 7,
+        durationSeconds: 15 * 60,
+        timeLimitSeconds: 15 * 60,
+        maxAttempts: 3,
+        questions: [
+          {
+            sortOrder: 1,
+            type: "single_choice",
+            score: 3,
+            question: "Какой поступок становится центральным в притче о добром самарянине?",
+            options: [
+              { sortOrder: 1, text: "Спор о происхождении пострадавшего", isCorrect: false },
+              {
+                sortOrder: 2,
+                text: "Сострадание, выраженное в практической помощи",
+                isCorrect: true,
+              },
+              { sortOrder: 3, text: "Путешествие в Иерусалим", isCorrect: false },
+              { sortOrder: 4, text: "Обсуждение правил торговли", isCorrect: false },
+            ],
+          },
+          {
+            sortOrder: 2,
+            type: "single_choice",
+            score: 3,
+            question: "Что объединяет притчи Лк. 15 об овце, монете и сыне?",
+            options: [
+              { sortOrder: 1, text: "Радость обретения потерянного", isCorrect: true },
+              { sortOrder: 2, text: "Правила управления городом", isCorrect: false },
+              { sortOrder: 3, text: "Описание храмовых праздников", isCorrect: false },
+              { sortOrder: 4, text: "Путешествие по Галилее", isCorrect: false },
+            ],
+          },
+          {
+            sortOrder: 3,
+            type: "single_choice",
+            score: 4,
+            question: "С чего полезно начинать разбор притчи?",
+            options: [
+              { sortOrder: 1, text: "С поиска скрытого значения каждого предмета", isCorrect: false },
+              {
+                sortOrder: 2,
+                text: "С наблюдения за сюжетом и его поворотом",
+                isCorrect: true,
+              },
+              { sortOrder: 3, text: "С попытки установить точное место действия", isCorrect: false },
+              { sortOrder: 4, text: "С пересказа без учёта реакции персонажей", isCorrect: false },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    sortOrder: 3,
+    name: "Недели 5–6. Иоанн, страсти Христовы и воскресение",
+    description:
+      "**Ключевые тексты:** Ин. 1:1–18; 13:1–17; 20:1–31\n\nОсобый язык и композиция Евангелия от Иоанна, последние дни Иисуса и свидетельства о воскресении.",
+    lessons: [
+      {
+        sortOrder: 1,
+        type: "video",
+        name: "Видеолекция: Евангелие от Иоанна",
+        description:
+          "Пролог, знамения, диалоги и образы света, жизни и веры в четвёртом Евангелии.",
+        durationSeconds: 35 * 60,
+        videoTitle: "Евангелия — недели 5–6: Иоанн и воскресение",
+      },
+      {
+        sortOrder: 2,
+        type: "text",
+        name: "Конспект: от омовения ног до воскресения",
+        description:
+          "Служение Иисуса ученикам, прощальная речь и цель свидетельства о воскресении.",
+        durationSeconds: 30 * 60,
+        textContent: `## Иоанн: любовь, служение и вера
+
+### Пролог и знамения
+Пролог (Ин. 1:1–18) задаёт богословскую перспективу Евангелия. Далее повествование строится вокруг знамений, встреч и бесед, через которые читатель приглашён задуматься о личности Иисуса.
+
+### Омовение ног
+В Ин. 13:1–17 Иисус совершает действие слуги и связывает его с примером для учеников. Сцена помогает читать последующие наставления о любви не отвлечённо, а в контексте самоотдающего служения.
+
+### Страсти и воскресение
+Рассказ о смерти Иисуса и встречах после воскресения ведёт к исповеданию веры и надежде учеников. В Ин. 20:30–31 автор обозначает цель своего свидетельства: читатель должен уверовать и иметь жизнь.
+
+### Итоговое задание
+Сопоставьте один эпизод из синоптических Евангелий с близким по теме текстом Иоанна. Опишите, что общего в событии и какой богословский акцент делает каждый рассказ.`,
+      },
+      {
+        sortOrder: 3,
+        type: "test",
+        name: "Итоговый тест: четыре Евангелия",
+        description: "Проверка по синоптическим Евангелиям, Иоанну и ключевым темам курса.",
+        points: 10,
+        passingScore: 7,
+        durationSeconds: 20 * 60,
+        timeLimitSeconds: 20 * 60,
+        maxAttempts: 3,
+        questions: [
+          {
+            sortOrder: 1,
+            type: "single_choice",
+            score: 3,
+            question: "Какой эпизод Ин. 13 служит примером смиренного служения?",
+            options: [
+              { sortOrder: 1, text: "Омовение ног ученикам", isCorrect: true },
+              { sortOrder: 2, text: "Призвание рыбаков у моря", isCorrect: false },
+              { sortOrder: 3, text: "Притча о сеятеле", isCorrect: false },
+              { sortOrder: 4, text: "Преображение на горе", isCorrect: false },
+            ],
+          },
+          {
+            sortOrder: 2,
+            type: "single_choice",
+            score: 3,
+            question: "Какую цель свидетельства указывает автор в Ин. 20:30–31?",
+            options: [
+              { sortOrder: 1, text: "Составить перечень всех путешествий учеников", isCorrect: false },
+              {
+                sortOrder: 2,
+                text: "Привести читателя к вере и жизни во имя Иисуса",
+                isCorrect: true,
+              },
+              { sortOrder: 3, text: "Описать устройство синагог", isCorrect: false },
+              { sortOrder: 4, text: "Сравнить политические системы Галилеи", isCorrect: false },
+            ],
+          },
+          {
+            sortOrder: 3,
+            type: "single_choice",
+            score: 4,
+            question: "Какой подход лучше всего поддерживает сравнительное чтение Евангелий?",
+            options: [
+              {
+                sortOrder: 1,
+                text: "Замечать общие события и особенности рассказа каждого автора",
+                isCorrect: true,
+              },
+              { sortOrder: 2, text: "Считать различия между рассказами ошибками", isCorrect: false },
+              { sortOrder: 3, text: "Читать только самые короткие версии эпизодов", isCorrect: false },
+              { sortOrder: 4, text: "Игнорировать контекст каждого текста", isCorrect: false },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
 async function seedLessonQuestions(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
   lessonId: number,
@@ -616,22 +900,26 @@ async function seedLessonQuestions(
   }
 }
 
-async function seedRimlyanamParts(courseId: number) {
+async function seedCourseParts(
+  courseId: number,
+  courseSlug: string,
+  parts: PartSeed[],
+) {
   const existingParts = await prisma.coursePart.count({
     where: { courseId, deletedAt: null },
   });
   if (existingParts > 0) {
     console.log(
-      `rimlyanam #${courseId}: parts already exist (${existingParts}), seeding missing questions only`,
+      `${courseSlug} #${courseId}: parts already exist (${existingParts}), seeding missing questions only`,
     );
-    await seedMissingTestQuestions(courseId);
+    await seedMissingTestQuestions(courseId, parts);
     return;
   }
 
   let totalDuration = 0;
 
   await prisma.$transaction(async (tx) => {
-    for (const part of rimlyanamParts) {
+    for (const part of parts) {
       const createdPart = await tx.coursePart.create({
         data: {
           courseId,
@@ -695,11 +983,11 @@ async function seedRimlyanamParts(courseId: number) {
   });
 
   console.log(
-    `rimlyanam #${courseId}: seeded parts, durationSeconds=${totalDuration}`,
+    `${courseSlug} #${courseId}: seeded parts, durationSeconds=${totalDuration}`,
   );
 }
 
-async function seedMissingTestQuestions(courseId: number) {
+async function seedMissingTestQuestions(courseId: number, parts: PartSeed[]) {
   const testLessons = await prisma.lesson.findMany({
     where: {
       type: "test",
@@ -720,7 +1008,7 @@ async function seedMissingTestQuestions(courseId: number) {
       continue;
     }
 
-    const partSeed = rimlyanamParts.find(
+    const partSeed = parts.find(
       (part) => part.sortOrder === lesson.coursePart.sortOrder,
     );
     const lessonSeed = partSeed?.lessons.find(
@@ -790,7 +1078,7 @@ async function main() {
     console.log(`category #${saved.id} ${saved.name} (${saved.slug})`);
   }
 
-  let rimlyanamCourseId: number | undefined;
+  const courseIdsBySlug = new Map<string, number>();
 
   for (const course of courses) {
     const { categorySlug, ...data } = course;
@@ -815,15 +1103,19 @@ async function main() {
       },
     });
 
-    if (saved.slug === "rimlyanam") {
-      rimlyanamCourseId = saved.id;
-    }
+    courseIdsBySlug.set(saved.slug, saved.id);
 
     console.log(`#${saved.id} ${saved.name} (${saved.slug})`);
   }
 
-  if (rimlyanamCourseId !== undefined) {
-    await seedRimlyanamParts(rimlyanamCourseId);
+  for (const [slug, parts] of [
+    ["rimlyanam", rimlyanamParts],
+    ["evangeliya", evangeliyaParts],
+  ] as const) {
+    const courseId = courseIdsBySlug.get(slug);
+    if (courseId !== undefined) {
+      await seedCourseParts(courseId, slug, parts);
+    }
   }
 }
 

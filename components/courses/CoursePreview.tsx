@@ -306,7 +306,7 @@ export function CoursePreview({ course }: { course: CourseDto }) {
           </a>
           </>
           )}
-          <div className="mb-4 col-span-2">
+          <div className="mb-4 col-span-2 flex flex-wrap items-center gap-2">
             <b className="mr-2 mb-2">Теги:</b>{" "}
             {course.tags.map((tag) => (
               <a
