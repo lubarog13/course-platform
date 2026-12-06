@@ -1,4 +1,5 @@
 import type { EnrollmentStatus, Prisma } from "@prisma/client";
+import { refreshStudentCourseProgress } from "@/app/lib/enrollment";
 import { prisma } from "@/app/lib/prisma";
 
 const COURSE_PROGRESS_LIMIT = 6;
@@ -57,7 +58,8 @@ export type StudentCourseDashboardStats = {
   pie: CoursePieStats;
   progress: CourseBarStats;
   courses: CoursePointsStats;
-  courseTable: CourseTableItem[];
+  courseTable: CourseTableItem[]; 
+  total: TotalStats;
 };
 
 type CoursePieRow = {
@@ -77,6 +79,17 @@ export type CourseTableItem = {
   certificate: { revokedAt: Date | null } | null;
   /** Время в курсе, минуты */
   timeSpent: number;
+};
+
+export type TotalStats = {
+  days: number;
+  courses: number;
+  lessons: number;
+  comments: number;
+  certificates: number;
+  messages: number;
+  reviews: number;
+  enrollmentRequests: number;
 };
 
 type DateRange = {
@@ -372,17 +385,98 @@ export async function getStudentCourseTable(
   });
 }
 
+/** Сводка «обучение в цифрах»: дни на платформе и накопленные действия студента. */
+export async function getStudentTotalStats(userId: number): Promise<TotalStats> {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, deletedAt: null },
+    select: { createdAt: true },
+  });
+  if (!user) {
+    throw new Error("Пользователь не найден", { cause: "not_found" });
+  }
+
+  const [
+    courses,
+    lessons,
+    comments,
+    certificates,
+    messages,
+    reviews,
+    enrollmentRequests,
+  ] = await Promise.all([
+    prisma.userCourse.count({
+      where: {
+        userId,
+        OR: [
+          { status: "completed" },
+          { certificate: { is: { revokedAt: null } } },
+        ],
+      },
+    }),
+    prisma.userLesson.count({
+      where: {
+        userId,
+        lesson: { deletedAt: null, coursePart: { deletedAt: null } },
+        OR: [
+          { completed: true },
+          { lastAccessedAt: { not: null } },
+          { timeSpentSeconds: { gt: 0 } },
+          { videoProgressSeconds: { gt: 0 } },
+        ],
+      },
+    }),
+    prisma.lessonComment.count({
+      where: { userId, deletedAt: null },
+    }),
+    prisma.certificate.count({
+      where: { revokedAt: null, userCourse: { userId } },
+    }),
+    prisma.message.count({
+      where: { senderId: userId },
+    }),
+    prisma.courseReview.count({
+      where: { userId },
+    }),
+    prisma.userCourse.count({
+      where: { userId, status: "pending" },
+    }),
+  ]);
+
+  return {
+    days: daysOnPlatform(user.createdAt),
+    courses,
+    lessons,
+    comments,
+    certificates,
+    messages,
+    reviews,
+    enrollmentRequests,
+  };
+}
+
 export async function getStudentCourseDashboard(
   userId: number,
   range: DateRange = {},
 ): Promise<StudentCourseDashboardStats> {
-  const [pie, progress, courses, courseTable] = await Promise.all([
+  await refreshStudentCourseProgress(userId);
+  const [pie, progress, courses, courseTable, total] = await Promise.all([
     getStudentCoursePie(userId, range),
     getStudentCourseProgressBars(userId),
     getStudentCoursePointsList(userId),
     getStudentCourseTable(userId),
+    getStudentTotalStats(userId),
   ]);
-  return { pie, progress, courses, courseTable };
+  return { pie, progress, courses, courseTable, total };
+}
+
+function daysOnPlatform(createdAt: Date, now = new Date()): number {
+  const start = Date.UTC(
+    createdAt.getFullYear(),
+    createdAt.getMonth(),
+    createdAt.getDate(),
+  );
+  const end = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(1, Math.round((end - start) / 86_400_000) + 1);
 }
 
 function toBarItem(row: {
@@ -391,14 +485,11 @@ function toBarItem(row: {
   status: EnrollmentStatus;
   course: { name: string };
 }): CourseBarItem {
-  const progress =
-    row.status === "completed"
-      ? 100
-      : Math.min(100, Math.max(0, row.progress));
+  const progress = Math.min(100, Math.max(0, row.progress));
   return {
     courseId: row.courseId,
     name: row.course.name,
-    progress: progress || 0.1,
+    progress,
     status: row.status,
   };
 }

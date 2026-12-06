@@ -494,6 +494,115 @@ export async function listCourseStudentsForTeacher(
   };
 }
 
+/**
+ * Пересчитывает прогресс курса и его частей по пройденным урокам
+ * и записывает его в UserCourse / UserCoursePart.
+ * Доля: уроки с completed / все неудалённые уроки курса.
+ */
+export async function refreshCourseProgress(userId: number, courseId: number) {
+  const [parts, enrollment] = await Promise.all([
+    prisma.coursePart.findMany({
+      where: { courseId, deletedAt: null },
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        lessons: {
+          where: { deletedAt: null },
+          select: { id: true },
+        },
+      },
+    }),
+    prisma.userCourse.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+      select: { id: true, status: true, endDate: true },
+    }),
+  ]);
+  if (!enrollment) return;
+
+  const lessonIds = parts.flatMap((part) => part.lessons.map((lesson) => lesson.id));
+  const completedRows = lessonIds.length
+    ? await prisma.userLesson.findMany({
+        where: { userId, lessonId: { in: lessonIds }, completed: true },
+        select: { lessonId: true },
+      })
+    : [];
+  const completedIds = new Set(completedRows.map((row) => row.lessonId));
+  const done = lessonIds.filter((id) => completedIds.has(id)).length;
+  const progress = lessonIds.length === 0 ? 0 : Math.round((done / lessonIds.length) * 100);
+
+  const partRecords = await prisma.userCoursePart.findMany({
+    where: { userId, coursePartId: { in: parts.map((part) => part.id) } },
+    select: { id: true, coursePartId: true, endDate: true },
+  });
+  const partById = new Map(partRecords.map((row) => [row.coursePartId, row]));
+  const now = new Date();
+  const status = nextEnrollmentStatus(enrollment.status, progress);
+
+  await prisma.$transaction(async (tx) => {
+    for (const part of parts) {
+      const record = partById.get(part.id);
+      if (!record) continue;
+      const partTotal = part.lessons.length;
+      const partDone = part.lessons.filter((lesson) => completedIds.has(lesson.id)).length;
+      const partProgress =
+        partTotal === 0 ? 0 : Math.round((partDone / partTotal) * 100);
+      const partCompleted = partTotal > 0 && partDone === partTotal;
+      await tx.userCoursePart.update({
+        where: { id: record.id },
+        data: {
+          progress: partProgress,
+          completed: partCompleted,
+          endDate: partCompleted ? (record.endDate ?? now) : null,
+        },
+      });
+    }
+
+    await tx.userCourse.update({
+      where: { id: enrollment.id },
+      data: {
+        progress,
+        ...(status
+          ? {
+              status,
+              endDate:
+                status === "completed"
+                  ? (enrollment.endDate ?? now)
+                  : enrollment.endDate,
+            }
+          : {}),
+      },
+    });
+  });
+}
+
+/** Пересчитывает прогресс всех курсов студента, кроме отчисленных. */
+export async function refreshStudentCourseProgress(userId: number) {
+  const enrollments = await prisma.userCourse.findMany({
+    where: { userId, status: { not: "dropped" } },
+    select: { courseId: true },
+  });
+  for (const enrollment of enrollments) {
+    await refreshCourseProgress(userId, enrollment.courseId);
+  }
+}
+
+function nextEnrollmentStatus(
+  status: EnrollmentStatus,
+  progress: number,
+): EnrollmentStatus | null {
+  if (
+    status === "pending" ||
+    status === "dropped" ||
+    status === "expired" ||
+    status === "completed"
+  ) {
+    return null;
+  }
+  if (progress >= 100) return "completed";
+  if (progress > 0 && status === "enrolled") return "in_progress";
+  return null;
+}
+
 /** Создаёт UserCoursePart / UserLesson, если их ещё нет (при approve → enrolled). */
 export async function ensureEnrollmentProgress(userId: number, courseId: number) {
   const courseParts = await prisma.coursePart.findMany({
@@ -766,6 +875,8 @@ export async function updateUserLesson(
     where: { id },
     data: updatePayload,
   });
+
+  await refreshCourseProgress(record.userId, record.lesson.coursePart.courseId);
 
   const courseCompleted = await isCourseCompleted(record.userId, record.lesson.coursePart.courseId);
 

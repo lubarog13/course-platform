@@ -64,7 +64,13 @@ export function CourseGrid({ forceRefresh = false, category = undefined }: {forc
     if (resultFilters.tag) {
       delete resultFilters.tag;
     }
-    const localQueryParams = Object.fromEntries(Object.entries(resultFilters).filter(([key, value]) => value !== null && value !== undefined)) as Record<string, string>;
+    const localQueryParams = Object.fromEntries(
+      Object.entries(resultFilters)
+        .filter(([, value]) => value !== null && value !== undefined)
+        .map(([key, value]) =>
+          key === "needEnrollment" ? [key, value ? "1" : "0"] : [key, value],
+        ),
+    ) as Record<string, string>;
     delete localQueryParams.enrolled;
     if (forceRefresh && !refresh) return;
     router.replace(`${window.location.pathname}?${new URLSearchParams(localQueryParams).toString()}`);
@@ -92,7 +98,13 @@ export function CourseGrid({ forceRefresh = false, category = undefined }: {forc
     const tags = newQueryParams.get("tags")?.split(",") ?? undefined;
     const search = newQueryParams.get("search") ?? undefined;
     const ratingFrom = newQueryParams.get("ratingFrom") ?? undefined;
-    const needEnrollment = newQueryParams.get("needEnrollment") ?? undefined;
+    const needEnrollmentParam = newQueryParams.get("needEnrollment");
+    const needEnrollment =
+      needEnrollmentParam === "1" || needEnrollmentParam === "true"
+        ? true
+        : needEnrollmentParam === "0" || needEnrollmentParam === "false"
+          ? false
+          : undefined;
     const enrolled = window.location.pathname === "/courses/user" ? true : undefined;
     if (queryPage!==page) {
       setPage(Number(queryPage));
@@ -110,7 +122,7 @@ export function CourseGrid({ forceRefresh = false, category = undefined }: {forc
       tags,
       search,
       ratingFrom: ratingFrom ? Number(ratingFrom) : null,
-      needEnrollment: needEnrollment === "1",
+      needEnrollment,
       enrolled: enrolled,
     });
   }
@@ -130,7 +142,9 @@ export function CourseGrid({ forceRefresh = false, category = undefined }: {forc
     if (filters.tags) params.set("tags", filters.tags.join(","));
     if (filters.search) params.set("search", filters.search);
     if (filters.ratingFrom) params.set("ratingFrom", filters.ratingFrom.toString());
-    if (filters.needEnrollment) params.set("needEnrollment", filters.needEnrollment.toString());
+    if (typeof filters.needEnrollment === "boolean") {
+      params.set("needEnrollment", filters.needEnrollment ? "1" : "0");
+    }
     if (window.location.pathname === "/courses/user") params.set("enrolled", "1");
     const controller = new AbortController();
     setLoading(true);

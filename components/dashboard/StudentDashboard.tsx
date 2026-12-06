@@ -20,6 +20,7 @@ import {
   SelectGroup,
 } from "@/components/ui/select";
 import CoursePoints from "./student/CoursePoints";
+import TotalStats from "./student/TotalStats";
 
 export default function StudentDashboard() {
   const [stats, setStats] = useState<StudentCourseDashboardStats | null>(null);
@@ -93,6 +94,7 @@ export default function StudentDashboard() {
           <>
             <CoursesPie stats={stats.pie} />
             <ProgressBars stats={stats.progress} />
+            <TotalStats {...stats.total} />
           </>
         ) : null}
       </div>
@@ -125,9 +127,6 @@ export default function StudentDashboard() {
           </Select>
         </div>
         {selectedCourse ? <CoursePoints courseSlug={selectedCourse} /> : null}
-        {/* Bar chart со временем в курсах */}
-        {/* Выбор курса */}
-        {/* Подробная информация о тестах на курсе */}
       </div>
     </div>
   );

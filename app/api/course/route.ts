@@ -18,6 +18,12 @@ import { getCompletedCourses } from "@/app/lib/certificate";
 
 export const dynamic = "force-dynamic";
 
+function parseNeedEnrollmentParam(value: string | null): boolean | null {
+  if (value === "1" || value === "true") return true;
+  if (value === "0" || value === "false") return false;
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const session = await auth();
@@ -46,6 +52,7 @@ export async function GET(request: NextRequest) {
       instructor: session?.user?.role === "teacher" && forUser ? session?.user?.id : params.get("instructor"),
       tags: params.get("tags")?.split(",") ?? [],
       search: params.get("search"),
+      needEnrollment: parseNeedEnrollmentParam(params.get("needEnrollment")),
       enrolled: params.get("enrolled") && session?.user?.role !== "teacher" ? Number(session?.user?.id) : null,
       viewerId: Number.isFinite(viewerId) ? viewerId : null,
       viewerIsAdmin: session?.user?.role === "admin",

@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/api";
 import { LessonType, QuestionType } from "@/app/lib/models";
 import { prisma } from "@/app/lib/prisma";
-import { isCourseStaff } from "@/app/lib/enrollment";
+import { isCourseStaff, refreshCourseProgress } from "@/app/lib/enrollment";
 import { isCourseCompleted } from "@/app/lib/certificate";
 import { createNotification, sendEmailNotification } from "./notifications";
 
@@ -1404,6 +1404,9 @@ export async function saveTestAttemptAnswers(
     where: { lessons: { some: { id: attempt.lesson.id } } },
     select: { courseId: true },
   });
+  if (coursePart) {
+    await refreshCourseProgress(userId, coursePart.courseId);
+  }
   const saved = await findTestAttempt(attemptId, result, userId, coursePart?.courseId);
   // answers из result — разбор; selectedAnswers — фактический выбор из БД
   return {
@@ -1611,6 +1614,8 @@ export async function saveTeacherTestScores(
       },
     });
   });
+
+  await refreshCourseProgress(attempt.userId, attempt.lesson.coursePart.courseId);
 
   const isCompleted = await isCourseCompleted(attempt.userId, attempt.lesson.coursePart.courseId);
   if (isCompleted) {
