@@ -371,7 +371,7 @@ export function CoursePreview({ course }: { course: CourseDto }) {
             )
           }
           {
-            enrollment && enrollment.status === "pending" && (
+            enrollment && (enrollment.status === "pending" || enrollment.status === "in_progress") && !isInstructor && (
               <Button
                 className="mb-4 col-span-2 h-12"
                 variant="outline"

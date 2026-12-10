@@ -201,7 +201,7 @@ export default function CourseView() {
                 </DrawerContent>
             </DrawerContent>
         </Drawer>)}
-        {isDesktop && (<CourseSidebar courseParts={courseParts} courseName={courseName ?? ""} openedLessonId={openedLessonId} canEdit={canEdit} onLessonClick={selectLesson} />)}
+        {isDesktop && (<CourseSidebar courseParts={courseParts} courseName={courseName ?? ""} courseId={courseId || 0} openedLessonId={openedLessonId} canEdit={canEdit} onLessonClick={selectLesson} />)}
         <div className='flex-1'>
             {openedLessonId? (
             <LessonView

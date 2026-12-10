@@ -21,7 +21,9 @@ export const authConfig = {
         pathname.startsWith("/login") || pathname.startsWith("/register");
 
       const isProtected =
-        pathname.startsWith("/editor") || pathname.includes("/learn");
+        pathname.startsWith("/editor") ||
+        pathname.startsWith("/user") ||
+        pathname.includes("/learn");
 
       if (isAuthPage) {
         if (isLoggedIn) {

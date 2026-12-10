@@ -494,6 +494,248 @@ function toBarItem(row: {
   };
 }
 
+export const TEACHER_STUDENT_STATUS_KEYS = [
+  "waiting",
+  "inProgress",
+  "completed",
+  "expired",
+] as const;
+
+export type TeacherStudentStatusKey = (typeof TEACHER_STUDENT_STATUS_KEYS)[number];
+
+export type TeacherStudentStatusItem = {
+  key: TeacherStudentStatusKey;
+  value: number;
+};
+
+export type TeacherStudentStatusStats = {
+  items: TeacherStudentStatusItem[];
+};
+
+/**
+ * Записи на курсы преподавателя: заявка, проходит, завершил, завалил срок.
+ * Один студент на двух курсах считается дважды. Отчисленные не входят.
+ */
+export async function getTeacherStudentStatusBars(
+  teacherId: number,
+): Promise<TeacherStudentStatusStats> {
+  const enrollments = await prisma.userCourse.findMany({
+    where: {
+      status: { not: "dropped" },
+      course: {
+        deletedAt: null,
+        instructors: { some: { userId: teacherId } },
+      },
+    },
+    select: {
+      status: true,
+      deadline: true,
+      certificate: { select: { revokedAt: true } },
+    },
+  });
+
+  const counts = Object.fromEntries(
+    TEACHER_STUDENT_STATUS_KEYS.map((key) => [key, 0]),
+  ) as Record<TeacherStudentStatusKey, number>;
+
+  const now = new Date();
+  for (const enrollment of enrollments) {
+    const bucket = classifyTeacherStudent(enrollment, now);
+    if (bucket) counts[bucket] += 1;
+  }
+
+  return {
+    items: TEACHER_STUDENT_STATUS_KEYS.map((key) => ({
+      key,
+      value: counts[key],
+    })),
+  };
+}
+
+export type TeacherTestDifficultyItem = {
+  lessonId: number;
+  name: string;
+  sortOrder: number;
+  partName: string;
+  maxScore: number;
+  averageScore: number;
+  medianScore: number;
+  attemptCount: number;
+  studentCount: number;
+};
+
+export type TeacherTestDifficultyStats = {
+  courseId: number;
+  courseName: string;
+  items: TeacherTestDifficultyItem[];
+};
+
+/**
+ * Сложность тестов курса: максимум, средний и медианный балл по лучшей попытке студента.
+ */
+export async function getTeacherCourseTestDifficulty(
+  courseKey: string,
+  teacherId: number,
+  opts: { isAdmin?: boolean } = {},
+): Promise<TeacherTestDifficultyStats> {
+  const courseWhere =
+    /^\d+$/.test(courseKey) ? { id: Number(courseKey) } : { slug: courseKey };
+
+  const course = await prisma.course.findFirst({
+    where: {
+      ...courseWhere,
+      deletedAt: null,
+      ...(opts.isAdmin
+        ? {}
+        : { instructors: { some: { userId: teacherId } } }),
+    },
+    select: {
+      id: true,
+      name: true,
+      parts: {
+        where: { deletedAt: null },
+        orderBy: { sortOrder: "asc" },
+        select: {
+          name: true,
+          sortOrder: true,
+          lessons: {
+            where: { deletedAt: null, type: "test" },
+            orderBy: { sortOrder: "asc" },
+            select: {
+              id: true,
+              name: true,
+              sortOrder: true,
+              questions: { select: { score: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!course) {
+    throw new Error("Курс не найден или нет доступа", { cause: "not_found" });
+  }
+
+  const lessons = course.parts.flatMap((part) =>
+    part.lessons.map((lesson) => ({
+      ...lesson,
+      partName: part.name,
+      partSortOrder: part.sortOrder,
+      questionMax: lesson.questions.reduce((sum, question) => sum + question.score, 0),
+    })),
+  );
+
+  if (lessons.length === 0) {
+    return { courseId: course.id, courseName: course.name, items: [] };
+  }
+
+  const attempts = await prisma.testAttempt.findMany({
+    where: {
+      lessonId: { in: lessons.map((lesson) => lesson.id) },
+      submittedAt: { not: null },
+      score: { not: null },
+    },
+    select: {
+      lessonId: true,
+      userId: true,
+      score: true,
+      maxScore: true,
+    },
+  });
+
+  const bestByLessonUser = new Map<string, { score: number; maxScore: number }>();
+  for (const attempt of attempts) {
+    const key = `${attempt.lessonId}:${attempt.userId}`;
+    const score = attempt.score ?? 0;
+    const maxScore = attempt.maxScore ?? 0;
+    const current = bestByLessonUser.get(key);
+    if (!current || score > current.score) {
+      bestByLessonUser.set(key, { score, maxScore });
+    }
+  }
+
+  const scoresByLesson = new Map<number, { scores: number[]; attemptMax: number }>();
+  for (const [key, value] of bestByLessonUser) {
+    const lessonId = Number(key.split(":")[0]);
+    const bucket = scoresByLesson.get(lessonId) ?? { scores: [], attemptMax: 0 };
+    bucket.scores.push(value.score);
+    bucket.attemptMax = Math.max(bucket.attemptMax, value.maxScore);
+    scoresByLesson.set(lessonId, bucket);
+  }
+
+  const items: TeacherTestDifficultyItem[] = lessons.map((lesson, index) => {
+    const bucket = scoresByLesson.get(lesson.id);
+    const studentScores = bucket?.scores ?? [];
+    const maxScore = Math.max(lesson.questionMax, bucket?.attemptMax ?? 0);
+    const averageScore =
+      studentScores.length === 0
+        ? 0
+        : roundScore(
+            studentScores.reduce((sum, score) => sum + score, 0) /
+              studentScores.length,
+          );
+    const medianScore =
+      studentScores.length === 0 ? 0 : roundScore(median(studentScores));
+
+    return {
+      lessonId: lesson.id,
+      name: lesson.name,
+      sortOrder: index + 1,
+      partName: lesson.partName,
+      maxScore,
+      averageScore,
+      medianScore,
+      attemptCount: studentScores.length,
+      studentCount: studentScores.length,
+    };
+  });
+
+  return {
+    courseId: course.id,
+    courseName: course.name,
+    items,
+  };
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  return sorted[mid];
+}
+
+function roundScore(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function classifyTeacherStudent(
+  enrollment: CoursePieRow,
+  now: Date,
+): TeacherStudentStatusKey | null {
+  if (enrollment.status === "dropped") return null;
+  // Заявка не становится «завалил срок», даже если дедлайн на ней уже прошёл.
+  if (enrollment.status === "pending") return "waiting";
+  if (
+    enrollment.status === "completed" ||
+    (enrollment.certificate != null && enrollment.certificate.revokedAt == null)
+  ) {
+    return "completed";
+  }
+  const studying =
+    enrollment.status === "enrolled" || enrollment.status === "in_progress";
+  if (
+    enrollment.status === "expired" ||
+    (studying && enrollment.deadline != null && enrollment.deadline < now)
+  ) {
+    return "expired";
+  }
+  if (studying) return "inProgress";
+  return null;
+}
+
 function classifyCourse(course: CoursePieRow, now: Date): CoursePieKey | null {
   if (course.certificate && course.certificate.revokedAt == null) {
     return "certificate";

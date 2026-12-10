@@ -15,10 +15,16 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { SubmitHandler } from "react-hook-form";
 
-export default function CoursePartEdit({ part, index, onSaved, onDeleted }: { part: CoursePartEditData, index: number, onSaved: (part: CoursePartEditData) => void, onDeleted: (part: CoursePartEditData) => void }) {
+export default function CoursePartEdit({ part, index, onSaved, onDeleted, partId = undefined }: { part: CoursePartEditData, index: number, onSaved: (part: CoursePartEditData) => void, onDeleted: (part: CoursePartEditData) => void, partId?: number | undefined }) {
     const [isEditing, setIsEditing] = useState(false);
     const { ref } = useSortable({ id: part.id ?? index, index });
 
+
+    useEffect(() => {
+        if (partId === part.id) {
+            setIsEditing(true);
+        }
+    }, [partId]);
 
     useEffect(() => {
         if (!part.name?.length) {

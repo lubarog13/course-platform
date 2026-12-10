@@ -107,7 +107,7 @@ export default function CourseSidebar({courseParts, courseName, courseId, opened
                         </Collapsible>
                 ))}
                 {canEdit && (
-                    <Item className="cursor-pointer items-start bg-gray-100 dark:bg-gray-800 rounded-lg p-2" onClick={() => router.push(`/editor?type=course&courseId=${courseId}`)}>
+                    <Item className="cursor-pointer items-start bg-gray-100 dark:bg-gray-800 rounded-lg p-2" onClick={() => router.push(`/editor?type=coursePart&courseId=${courseId}`)}>
                     <ItemMedia variant="icon">
                         <PlusCircle className="w-10 h-10" />
                     </ItemMedia>

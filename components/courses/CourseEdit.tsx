@@ -37,6 +37,9 @@ import type { User } from "@/app/lib/models";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
+import { ChevronDownIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type TeacherOption = {
   id: number;
@@ -53,6 +56,8 @@ type CourseEditProps = {
   onSaved: (course: CourseFullDto) => void;
   userId: number;
   certificateTemplates: string[];
+  partsOnly: boolean;
+  partId?: number | undefined;
 };
 
 function teacherLabel(teacher: Pick<TeacherOption, "surname" | "name" | "patronymic" | "email">) {
@@ -129,7 +134,7 @@ function getUserInfo(signal: AbortSignal, userId: number): Promise<User | null> 
   });
 }
 
-export default function CourseEdit({ course, isNew, onSaved, userId, certificateTemplates = [] }: CourseEditProps) {
+export default function CourseEdit({ course, isNew, onSaved, userId,  certificateTemplates = [], partsOnly = false, partId }: CourseEditProps) {
     const { data: session } = useSession();
     const editorRef = useRef<MDXEditorMethods>(null);
     const [saving, setSaving] = useState(false);
@@ -176,6 +181,7 @@ export default function CourseEdit({ course, isNew, onSaved, userId, certificate
     const certificateTemplate = useWatch({ control, name: "certificateTemplate" });
     const coTeacherIds = useWatch({ control, name: "coTeacherIds" }) ?? [];
     const draftCourseIdRef = useRef<number>(course.id < 1 ? -1 : course.id);
+    const [showCourse, setShowCourse] = useState(false);
     const draftTimerRef = useRef<number | null>(null);
     const isOwner = useMemo(
       () =>
@@ -541,7 +547,7 @@ export default function CourseEdit({ course, isNew, onSaved, userId, certificate
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">
-                Редактор курса
+                {partsOnly ? "Редактор частей курса" : "Редактор курса"}
               </h1>
             </div>
             <div className="flex flex-col gap-2">
@@ -602,6 +608,23 @@ export default function CourseEdit({ course, isNew, onSaved, userId, certificate
             {error}
           </p>
         )}
+        <Collapsible open={!partsOnly || showCourse} onOpenChange={setShowCourse}>
+        {partsOnly && (
+        <CollapsibleTrigger className={cn("w-full", showCourse ? "mb-4" : "")}>
+          <div className="grid grid-cols-[1fr_calc(--spacing(4))] items-center justify-between gap-2 border rounded-lg px-3 py-2 text-sm w-full">
+            <div className="flex flex-col gap-2 w-full text-left">
+              <h2 className="text-lg font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis w-full">{course.name}</h2>
+              <p className="text-muted-foreground text-sm">
+                {course.level === "beginner" ? "Начальный" : course.level === "intermediate" ? "Средний" : "Продвинутый"}
+                {course.categoryId && ` · ${categories.find((category) => category.id === course.categoryId)?.name}`}
+                {course.tags.length > 0 && ` · ${course.tags.join(", ")}`}
+              </p>
+            </div>
+            <ChevronDownIcon className={cn("size-4 transition-transform", showCourse ? "rotate-180" : "")} />
+
+          </div>
+        </CollapsibleTrigger>)}
+        <CollapsibleContent>
   <div className="grid gap-4">
     <Field>
       <FieldLabel
@@ -941,6 +964,8 @@ export default function CourseEdit({ course, isNew, onSaved, userId, certificate
         </div>)}
       </Field>
  </div>
+ </CollapsibleContent>
+ </Collapsible>
  <DragDropProvider
                 onDragEnd={(event) => {
                   if (event.canceled) return;
@@ -955,6 +980,7 @@ export default function CourseEdit({ course, isNew, onSaved, userId, certificate
             <div className="flex flex-col gap-4">
               {courseParts.map((part, index) => (
                 <CoursePartEdit
+                  partId={partId}
                   key={part.id}
                   index={index}
                   part={part}

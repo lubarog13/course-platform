@@ -81,10 +81,11 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
 
   const lessonIdParam = searchParams?.get("lessonId");
   const courseIdParam = searchParams?.get("courseId");
+  const coursePartIdParam = searchParams?.get("coursePartId");
   const type = searchParams?.get("type") ?? "";
   const lessonId = lessonIdParam && /^\d+$/.test(lessonIdParam) ? Number(lessonIdParam) : -1;
   const courseId = courseIdParam && /^\d+$/.test(courseIdParam) ? Number(courseIdParam) : -1;
-
+  const coursePartId = coursePartIdParam && /^\d+$/.test(coursePartIdParam) ? Number(coursePartIdParam) : undefined;
   const userId = useMemo(() => {
     if (status !== "authenticated" || !session?.user?.id) return null;
     const parsed = Number(session.user.id);
@@ -222,6 +223,8 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
           }}
           userId={userId}
           certificateTemplates={certificateTemplates}
+          partsOnly={type === "coursePart"}
+          partId={coursePartId ?? undefined}
         />
       ) : (
         <NotFound text="Материал не найден" showHomeButton={true} />
