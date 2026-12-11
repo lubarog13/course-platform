@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import type {
   TeacherStudentStatusStats,
   TeacherTestDifficultyStats,
+  TeacherTotalStats,
 } from "@/app/lib/dashboard";
 import { dashboardGridClass } from "./student/StudentDashboardSkeleton";
 import { ProgressBars } from "./teacher/ProgressBars";
 import { TestArea } from "./teacher/TestArea";
+import TotalStats from "./teacher/TotalStats";
 import { CourseRecord, CourseListResponse } from "@/app/lib/courses";
 import {
   Select,
@@ -19,18 +21,29 @@ import {
 } from "../ui/select";
 import { Label } from "../ui/label";
 import StudentPointsTable from "../lessons/StudentPointsTable";
+import DeadlinePassedTable from "./teacher/DeadlinePassedTable";
+import EnrollmentList from "@/components/enrollments/EnrollmentList";
+import { useSession } from "next-auth/react";
 
 export default function TeacherDashboard() {
   const [stats, setStats] = useState<TeacherStudentStatusStats | null>(null);
+  const [totalStats, setTotalStats] = useState<TeacherTotalStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [totalError, setTotalError] = useState<string | null>(null);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [testStats, setTestStats] = useState<TeacherTestDifficultyStats | null>(
     null,
   );
   const [testLoading, setTestLoading] = useState(false);
+  const { data: session } = useSession();
   const [testError, setTestError] = useState<string | null>(null);
-  const courseSelectItems = courses.map((course) => ({
+  const taughtCourses = courses.filter((course) =>
+    course.instructors.some(
+      (instructor) => instructor.userId === Number(session?.user?.id),
+    ),
+  );
+  const courseSelectItems = taughtCourses.map((course) => ({
     value: course.slug,
     label: course.name,
   }));
@@ -62,6 +75,30 @@ export default function TeacherDashboard() {
       }
     }
 
+    async function loadTotal() {
+      try {
+        const response = await fetch("/api/dashboard/teacher/total");
+        const body: unknown = await response.json().catch(() => null);
+        if (!response.ok) {
+          const message =
+            body &&
+            typeof body === "object" &&
+            "error" in body &&
+            typeof body.error === "string"
+              ? body.error
+              : "Не удалось загрузить сводку";
+          throw new Error(message);
+        }
+        if (!cancelled) setTotalStats(body as TeacherTotalStats);
+      } catch (err) {
+        if (!cancelled) {
+          setTotalError(
+            err instanceof Error ? err.message : "Не удалось загрузить сводку",
+          );
+        }
+      }
+    }
+
     async function loadCourses() {
       const response = await fetch("/api/course?limit=100&enrolled=true");
       const body: unknown = await response.json().catch(() => null);
@@ -72,18 +109,25 @@ export default function TeacherDashboard() {
         setCourses([]);
         return;
       }
-      setCourses((body as CourseListResponse).items as CourseRecord[]);
-      if ((body as CourseListResponse).items.length > 0) {
-        setSelectedCourse((body as CourseListResponse).items[0].slug);
+      const items = (body as CourseListResponse).items as CourseRecord[];
+      setCourses(items);
+      const taught = items.filter((course) =>
+        course.instructors.some(
+          (instructor) => instructor.userId === Number(session?.user?.id),
+        ),
+      );
+      if (taught.length > 0) {
+        setSelectedCourse(taught[0].slug);
       }
     }
 
     void load();
+    void loadTotal();
     void loadCourses();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!selectedCourse) {
@@ -141,6 +185,11 @@ export default function TeacherDashboard() {
         ) : (
           <ProgressBars stats={stats} />
         )}
+        {totalError ? (
+          <p className="text-sm text-destructive">{totalError}</p>
+        ) : totalStats ? (
+          <TotalStats {...totalStats} />
+        ) : null}
       </div>
       <div className="flex flex-col gap-4">
         <div className="w-full p-4">
@@ -155,7 +204,7 @@ export default function TeacherDashboard() {
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {courses.map((course) => (
+                {taughtCourses.map((course) => (
                   <SelectItem
                     key={course.id}
                     value={course.slug}
@@ -175,9 +224,10 @@ export default function TeacherDashboard() {
           <TestArea stats={testStats} loading={testLoading} />
         )}
         {selectedCourse && <StudentPointsTable courseSlug={selectedCourse} className="mt-4" />}
-        {/* Таблица отстающих студентов */}
-        {/* Таблица прохождения студентов */}
-        {/* Список заявок на курс */}
+        {selectedCourse && <DeadlinePassedTable courseSlug={selectedCourse} />}
+        {selectedCourse &&  <div className="my-4">
+          <EnrollmentList courseId={courses.find(course => course.slug === selectedCourse)?.id} />
+        </div>}
       </div>
     </div>
   );

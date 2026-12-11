@@ -48,7 +48,8 @@ const cardClasses: Record<EnrollmentStatus, string> = {
   [EnrollmentStatus.expired]: "bg-muted text-muted-foreground",
 };
 
-export default function EnrollmentList() {
+
+export default function EnrollmentList({ courseId }: { courseId?: number }) {
   const [data, setData] = useState<EnrollmentListResponse | null>(null);
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState<"asc" | "desc">("desc");
@@ -68,6 +69,7 @@ export default function EnrollmentList() {
           limit: "9",
           sort: "createdAt",
           order,
+          courseId: courseId ? String(courseId) : "",
         });
         const res = await fetch(`/api/enroll?${params}`, { signal });
         if (!res.ok) {
@@ -89,7 +91,7 @@ export default function EnrollmentList() {
         setLoading(false);
       }
     },
-    [page, order],
+    [page, order, courseId],
   );
 
   useEffect(() => {

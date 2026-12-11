@@ -1,22 +1,39 @@
 "use client";
 
-import { Button } from "../ui/button";
-import { signOut, useSession } from "next-auth/react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { config } from "@/proxy";
+import { signOut } from "next-auth/react";
+import { usePathname } from "next/navigation";
 
-export function SignOutLink({ children, className }: { children?: React.ReactNode, className?: string }) {
-  const { data: session } = useSession();
-  const router = useRouter();
+function isProtectedPath(pathname: string) {
+  return (
+    pathname.startsWith("/editor") ||
+    pathname.startsWith("/user") ||
+    pathname.includes("/learn")
+  );
+}
+
+export function SignOutLink({
+  children,
+  className,
+}: {
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  const pathname = usePathname();
+
   const handleSignOut = async () => {
-    const currentUrl = window.location.href;
-    if (config.matcher.some(pattern => currentUrl.includes(pattern))) {
+    if (isProtectedPath(pathname)) {
       await signOut({ redirect: true, callbackUrl: "/login" });
-    } else {
-      await signOut({ redirect: false });
+      return;
     }
+    await signOut({ redirect: false });
   };
 
-  return <div className="cursor-pointer p-2" onClick={handleSignOut}>{children? children : "Выйти"}</div>;
+  return (
+    <div
+      className={className ?? "cursor-pointer p-2"}
+      onClick={() => void handleSignOut()}
+    >
+      {children ?? "Выйти"}
+    </div>
+  );
 }

@@ -512,6 +512,98 @@ export type TeacherStudentStatusStats = {
   items: TeacherStudentStatusItem[];
 };
 
+export type TeacherTotalStats = {
+  days: number;
+  courses: number;
+  lessons: number;
+  comments: number;
+  certificates: number;
+  students: number;
+  reviews: number;
+  drafts: number;
+};
+
+/**
+ * Сводка преподавателя: дни на платформе, курсы, уроки, студенты и т.д.
+ */
+export async function getTeacherTotalStats(
+  teacherId: number,
+): Promise<TeacherTotalStats> {
+  const user = await prisma.user.findFirst({
+    where: { id: teacherId, deletedAt: null },
+    select: { createdAt: true },
+  });
+  if (!user) {
+    throw new Error("Пользователь не найден", { cause: "not_found" });
+  }
+
+  const taughtCourse = {
+    deletedAt: null,
+    instructors: { some: { userId: teacherId } },
+  } as const;
+
+  const [
+    courses,
+    drafts,
+    lessons,
+    comments,
+    certificates,
+    reviews,
+    studentRows,
+  ] = await Promise.all([
+    prisma.course.count({
+      where: { ...taughtCourse, publishedAt: { not: null } },
+    }),
+    prisma.course.count({
+      where: { ...taughtCourse, publishedAt: null },
+    }),
+    prisma.lesson.count({
+      where: {
+        deletedAt: null,
+        publishedAt: { not: null },
+        coursePart: { deletedAt: null, course: taughtCourse },
+      },
+    }),
+    prisma.lessonComment.count({
+      where: {
+        deletedAt: null,
+        lesson: {
+          deletedAt: null,
+          coursePart: { deletedAt: null, course: taughtCourse },
+        },
+      },
+    }),
+    prisma.certificate.count({
+      where: {
+        revokedAt: null,
+        userCourse: { course: taughtCourse },
+      },
+    }),
+    prisma.courseReview.count({
+      where: { course: taughtCourse },
+    }),
+    prisma.userCourse.findMany({
+      where: {
+        status: { notIn: ["dropped", "pending"] },
+        course: taughtCourse,
+      },
+      select: { userId: true },
+      distinct: ["userId"],
+    }),
+  ]);
+
+  return {
+    days: daysOnPlatform(user.createdAt),
+    courses,
+    lessons,
+    comments,
+    certificates,
+    students: studentRows.length,
+    reviews,
+    drafts,
+  };
+}
+
 /**
  * Записи на курсы преподавателя: заявка, проходит, завершил, завалил срок.
  * Один студент на двух курсах считается дважды. Отчисленные не входят.
@@ -705,6 +797,250 @@ function median(values: number[]): number {
     return (sorted[mid - 1] + sorted[mid]) / 2;
   }
   return sorted[mid];
+}
+
+export type TeacherDeadlineFilter = "all" | "upcoming" | "overdue";
+export type TeacherDeadlineSort = "deadline" | "name";
+
+export type TeacherDeadlineStudentItem = {
+  id: string;
+  userId: number;
+  user: {
+    id: number;
+    name: string;
+    surname: string;
+    patronymic: string | null;
+    email: string;
+  };
+  partId: number;
+  partName: string;
+  lessonId: number;
+  lessonName: string;
+  deadline: string;
+  isOverdue: boolean;
+};
+
+export type TeacherDeadlineStudentsPage = {
+  items: TeacherDeadlineStudentItem[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+const DEADLINE_WARNING_MS = 2 * 24 * 60 * 60 * 1000;
+
+/**
+ * Студенты курса, которые просрочили дедлайн по тесту или у которых
+ * до дедлайна осталось не более 2 дней.
+ */
+export async function getTeacherCourseDeadlineStudents(
+  courseKey: string,
+  teacherId: number,
+  opts: {
+    isAdmin?: boolean;
+    filter?: TeacherDeadlineFilter;
+    sort?: TeacherDeadlineSort;
+    limit?: number;
+    offset?: number;
+  } = {},
+): Promise<TeacherDeadlineStudentsPage> {
+  const filter: TeacherDeadlineFilter = opts.filter ?? "all";
+  const sort: TeacherDeadlineSort = opts.sort ?? "deadline";
+  const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
+  const offset = Math.max(0, opts.offset ?? 0);
+
+  const courseWhere = /^\d+$/.test(courseKey)
+    ? { id: Number(courseKey) }
+    : { slug: courseKey };
+
+  const course = await prisma.course.findFirst({
+    where: {
+      ...courseWhere,
+      deletedAt: null,
+      ...(opts.isAdmin
+        ? {}
+        : { instructors: { some: { userId: teacherId } } }),
+    },
+    select: {
+      id: true,
+      parts: {
+        where: { deletedAt: null },
+        orderBy: { sortOrder: "asc" },
+        select: {
+          id: true,
+          name: true,
+          lessons: {
+            where: { deletedAt: null, type: "test" },
+            orderBy: { sortOrder: "asc" },
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!course) {
+    throw new Error("Курс не найден или нет доступа", { cause: "not_found" });
+  }
+
+  const partsWithTests = course.parts.filter((part) => part.lessons.length > 0);
+  if (partsWithTests.length === 0) {
+    return { items: [], total: 0, limit, offset };
+  }
+
+  const now = new Date();
+  const warningUntil = new Date(now.getTime() + DEADLINE_WARNING_MS);
+
+  const deadlineWhere: Prisma.DateTimeNullableFilter =
+    filter === "overdue"
+      ? { lt: now }
+      : filter === "upcoming"
+        ? { gte: now, lte: warningUntil }
+        : { lte: warningUntil };
+
+  const partIds = partsWithTests.map((part) => part.id);
+  const testLessonIds = partsWithTests.flatMap((part) =>
+    part.lessons.map((lesson) => lesson.id),
+  );
+
+  const [enrollments, userParts] = await Promise.all([
+    prisma.userCourse.findMany({
+      where: {
+        courseId: course.id,
+        status: { notIn: ["dropped", "pending"] },
+      },
+      select: { userId: true },
+    }),
+    prisma.userCoursePart.findMany({
+      where: {
+        coursePartId: { in: partIds },
+        deadline: deadlineWhere,
+      },
+      select: {
+        userId: true,
+        coursePartId: true,
+        deadline: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            surname: true,
+            patronymic: true,
+            email: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  const activeUserIds = new Set(enrollments.map((row) => row.userId));
+  const relevantParts = userParts.filter(
+    (row) => row.deadline != null && activeUserIds.has(row.userId),
+  );
+
+  if (relevantParts.length === 0) {
+    return { items: [], total: 0, limit, offset };
+  }
+
+  const relevantUserIds = Array.from(
+    new Set(relevantParts.map((row) => row.userId)),
+  );
+
+  const completedUserLessons = await prisma.userLesson.findMany({
+    where: {
+      userId: { in: relevantUserIds },
+      lessonId: { in: testLessonIds },
+      completed: true,
+    },
+    select: {
+      userId: true,
+      lessonId: true,
+    },
+  });
+
+  const completedSet = new Set(
+    completedUserLessons.map((row) => `${row.userId}:${row.lessonId}`),
+  );
+
+  const partById = new Map(partsWithTests.map((part) => [part.id, part]));
+  const nowMs = now.getTime();
+
+  type RowWithMeta = TeacherDeadlineStudentItem & {
+    deadlineMs: number;
+    fullName: string;
+  };
+
+  const rows: RowWithMeta[] = [];
+
+  for (const partProgress of relevantParts) {
+    const part = partById.get(partProgress.coursePartId);
+    if (!part || !partProgress.deadline) continue;
+
+    const deadlineMs = partProgress.deadline.getTime();
+    const isOverdue = deadlineMs < nowMs;
+    const fullName = [
+      partProgress.user.surname,
+      partProgress.user.name,
+      partProgress.user.patronymic,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    for (const lesson of part.lessons) {
+      if (completedSet.has(`${partProgress.userId}:${lesson.id}`)) continue;
+
+      rows.push({
+        id: `${partProgress.userId}:${lesson.id}`,
+        userId: partProgress.userId,
+        user: partProgress.user,
+        partId: part.id,
+        partName: part.name,
+        lessonId: lesson.id,
+        lessonName: lesson.name,
+        deadline: partProgress.deadline.toISOString(),
+        isOverdue,
+        deadlineMs,
+        fullName,
+      });
+    }
+  }
+
+  const compareByDeadline = (a: RowWithMeta, b: RowWithMeta) => {
+    if (a.isOverdue !== b.isOverdue) {
+      return a.isOverdue ? 1 : -1;
+    }
+    if (!a.isOverdue) {
+      // Сначала меньше осталось (ближайший дедлайн первым)
+      if (a.deadlineMs !== b.deadlineMs) return a.deadlineMs - b.deadlineMs;
+    } else {
+      // Сначала меньше просрочено (самый недавний просроченный дедлайн первым)
+      if (a.deadlineMs !== b.deadlineMs) return b.deadlineMs - a.deadlineMs;
+    }
+    return a.fullName.localeCompare(b.fullName, "ru");
+  };
+
+  rows.sort((a, b) => {
+    if (sort === "name") {
+      const byName = a.fullName.localeCompare(b.fullName, "ru");
+      if (byName !== 0) return byName;
+    }
+    return compareByDeadline(a, b);
+  });
+
+  const total = rows.length;
+  const pageItems: TeacherDeadlineStudentItem[] = rows
+    .slice(offset, offset + limit)
+    .map(({ deadlineMs: _d, fullName: _n, ...item }) => item);
+
+  return {
+    items: pageItems,
+    total,
+    limit,
+    offset,
+  };
 }
 
 function roundScore(value: number): number {

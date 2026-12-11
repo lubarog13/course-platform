@@ -173,9 +173,29 @@ export type LessonWriteData = {
   manualGrading?: boolean;
   required?: boolean;
   maxAttempts?: number | null;
+  /** ISO-дата публикации; null = черновик. Для совместимости ещё принимается published. */
+  publishedAt?: Date | null;
   published?: boolean;
   testQuestions?: NestedTestQuestionWrite[];
 };
+
+function asPublishedAt(value: unknown): Date | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === false) return null;
+  if (value === true) return new Date();
+  if (typeof value === "string") {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      throw new Error("Поле publishedAt должно быть ISO-датой", {
+        cause: "invalid",
+      });
+    }
+    return date;
+  }
+  throw new Error("Поле publishedAt должно быть датой, true или null", {
+    cause: "invalid",
+  });
+}
 
 export function lessonRecordFields(data: LessonWriteData) {
   const fields = { ...data };
@@ -283,9 +303,14 @@ export function parseLessonBody(
     ...(asOptionalInt(raw.maxAttempts, "maxAttempts", 1) !== undefined
       ? { maxAttempts: asOptionalInt(raw.maxAttempts, "maxAttempts", 1) }
       : {}),
-    ...(asBoolean(raw.published, "published") !== undefined
-      ? { published: asBoolean(raw.published, "published") }
-      : {}),
+    ...(() => {
+      const publishedAt = asPublishedAt(raw.publishedAt);
+      if (publishedAt !== undefined) return { publishedAt };
+      const published = asBoolean(raw.published, "published");
+      if (published === true) return { publishedAt: new Date(), published };
+      if (published === false) return { publishedAt: null, published };
+      return {};
+    })(),
     ...(raw.testQuestions !== undefined
       ? { testQuestions: parseNestedTestQuestions(raw.testQuestions) }
       : {}),
