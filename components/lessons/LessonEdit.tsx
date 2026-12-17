@@ -355,10 +355,7 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
     setTestQuestions([...testQuestions, newQuestion]);
   };
 
-  const onSubmit = async (
-    values: LessonFormValues,
-    options?: { publish?: boolean },
-  ) => {
+  const onSubmit = async (values: LessonFormValues) => {
     setSaving(true);
     setError(null);
     if (type === "test" && !testQuestions.length) {
@@ -385,7 +382,6 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
           : values.publishedAt
             ? new Date(values.publishedAt)
             : publishedAt;
-      const shouldPublish = options?.publish === true || !!publishedAtValue;
 
       const response = await fetch(
         creating ? "/api/lesson" : `/api/lesson/${currentId}`,
@@ -397,12 +393,9 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
             name: values.name.trim(),
             description: values.description.trim() || null,
             textContent: values.type === "test" ? null : markdown,
-            // API ожидает boolean published, не publishedAt
-            ...(options?.publish || (creating && shouldPublish)
-              ? { published: true }
-              : !creating && lesson.publishedAt && !publishedAtValue
-                ? { published: false }
-                : {}),
+            publishedAt: publishedAtValue
+              ? publishedAtValue.toISOString()
+              : null,
             coursePartId: values.coursePartId,
             sortOrder: values.sortOrder,
             durationSeconds,
@@ -473,7 +466,7 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
     });
     // Передаём дату явно: setState ещё не обновил publishedAt в замыкании onSubmit.
     await form.handleSubmit((values) =>
-      onSubmit({ ...values, publishedAt: nextPublishedAt }, { publish: true }),
+      onSubmit({ ...values, publishedAt: nextPublishedAt }),
     )();
   };
 

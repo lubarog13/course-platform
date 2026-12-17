@@ -72,15 +72,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     await prisma.$transaction(async (tx) => {
-      if (Object.keys(fields).length > 0 || data.published !== undefined) {
+      if (Object.keys(fields).length > 0) {
         await tx.lesson.update({
           where: { id: lessonId },
-          data: {
-            ...fields,
-            ...(data.published !== undefined
-              ? { publishedAt: data.published ? new Date() : null }
-              : {}),
-          },
+          data: fields,
         });
       }
 
