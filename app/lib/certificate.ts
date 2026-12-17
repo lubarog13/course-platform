@@ -22,6 +22,16 @@ export type CertificateListDto = CertificateDto & {
   userCourse: UserCourse & { course: Course };
 }
 
+export type RecentCertificateDto = {
+  id: number;
+  issuedAt: string;
+  fileUrl: string | null;
+  fio: string;
+  courseName: string;
+  courseSlug: string;
+  userId: number;
+};
+
 const NAVY = rgb(0.106, 0.165, 0.29);
 const MONTHS = [
   "января",
@@ -345,6 +355,56 @@ export async function getCertificates(userId: number) {
   return prisma.certificate.findMany({
     where: { userCourse: { userId } },
     include: { file: true, userCourse: { include: { course: true } } },
+  });
+}
+
+/** Сертификаты, выданные за последние `days` дней (без отозванных). */
+export async function getRecentCertificates(
+  days = 7,
+): Promise<RecentCertificateDto[]> {
+  const safeDays = Number.isFinite(days)
+    ? Math.min(90, Math.max(1, Math.floor(days)))
+    : 7;
+  const since = new Date();
+  since.setHours(0, 0, 0, 0);
+  since.setDate(since.getDate() - (safeDays - 1));
+
+  const certificates = await prisma.certificate.findMany({
+    where: {
+      revokedAt: null,
+      issuedAt: { gte: since },
+    },
+    select: {
+      id: true,
+      issuedAt: true,
+      file: { select: { url: true } },
+      userCourse: {
+        select: {
+          userId: true,
+          user: {
+            select: { name: true, surname: true, patronymic: true },
+          },
+          course: { select: { name: true, slug: true } },
+        },
+      },
+    },
+    orderBy: { issuedAt: "desc" },
+  });
+
+  return certificates.map((certificate) => {
+    const user = certificate.userCourse.user;
+    const filename = certificate.file?.url.split(/[/\\]/).pop();
+    return {
+      id: certificate.id,
+      issuedAt: certificate.issuedAt.toISOString(),
+      fileUrl: filename
+        ? `/api/uploads/${encodeURIComponent(filename)}`
+        : null,
+      fio: [user.surname, user.name, user.patronymic].filter(Boolean).join(" "),
+      courseName: certificate.userCourse.course.name,
+      courseSlug: certificate.userCourse.course.slug,
+      userId: certificate.userCourse.userId,
+    };
   });
 }
 

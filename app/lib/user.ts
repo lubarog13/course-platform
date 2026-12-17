@@ -10,6 +10,61 @@ export async function getUser(id: string) {
   });
 }
 
+export type RecentUserDto = {
+  id: number;
+  name: string;
+  surname: string;
+  patronymic: string | null;
+  email: string;
+  phone: string | null;
+  role: Role;
+  emailVerifiedAt: string | null;
+  createdAt: string;
+};
+
+/** Пользователи, зарегистрированные за последние `days` дней (без удалённых). */
+export async function getRecentRegistrations(
+  days = 7,
+): Promise<RecentUserDto[]> {
+  const safeDays = Number.isFinite(days)
+    ? Math.min(90, Math.max(1, Math.floor(days)))
+    : 7;
+  const since = new Date();
+  since.setHours(0, 0, 0, 0);
+  since.setDate(since.getDate() - (safeDays - 1));
+
+  const users = await prisma.user.findMany({
+    where: {
+      deletedAt: null,
+      createdAt: { gte: since },
+    },
+    select: {
+      id: true,
+      name: true,
+      surname: true,
+      patronymic: true,
+      email: true,
+      phone: true,
+      role: true,
+      emailVerifiedAt: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    surname: user.surname,
+    patronymic: user.patronymic,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+    createdAt: user.createdAt.toISOString(),
+  }));
+}
+
 export type PublicCourseSummary = {
   id: number;
   name: string;

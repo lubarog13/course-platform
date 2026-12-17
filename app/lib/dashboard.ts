@@ -519,14 +519,23 @@ export type TeacherStudentStatusStats = {
 export async function getTeacherStudentStatusBars(
   teacherId: number,
 ): Promise<TeacherStudentStatusStats> {
-  const enrollments = await prisma.userCourse.findMany({
-    where: {
-      status: { not: "dropped" },
-      course: {
-        deletedAt: null,
-        instructors: { some: { userId: teacherId } },
-      },
+  const user = await prisma.user.findFirst({
+    where: { id: teacherId },
+    select: {
+      role: true,
     },
+  });
+  const where: Prisma.UserCourseWhereInput = {
+    status: { not: "dropped" },
+    course: {
+      deletedAt: null,
+    },
+  } ;
+  if (user?.role === "teacher") {
+    where.course!.instructors = { some: { userId: teacherId } };
+  }
+  const enrollments = await prisma.userCourse.findMany({
+    where,
     select: {
       status: true,
       deadline: true,

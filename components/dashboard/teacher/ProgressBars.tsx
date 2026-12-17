@@ -45,8 +45,10 @@ const chartConfig = {
 
 export function ProgressBars({
   stats,
+  isAdmin = false,
 }: {
   stats: TeacherStudentStatusStats | null;
+  isAdmin: boolean;
 }) {
   const chartData =
     stats?.items.map((item) => ({
@@ -55,14 +57,14 @@ export function ProgressBars({
       fill: STATUS_COLORS[item.key],
     })) ?? [];
   const total = chartData.reduce((sum, item) => sum + item.students, 0);
-
+    
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Студенты ваших курсов</CardTitle>
+        <CardTitle>{isAdmin ? "Студенты всех курсов" : "Студенты ваших курсов"}</CardTitle>
         <CardDescription>
           {stats
-            ? `${total} ${declOfNum(total, ["запись", "записи", "записей"])} на ваши курсы`
+            ? `${total} ${declOfNum(total, ["запись", "записи", "записей"])} ${isAdmin ? "на всех курсах" : "на ваших курсах"}`
             : "Загрузка…"}
         </CardDescription>
       </CardHeader>

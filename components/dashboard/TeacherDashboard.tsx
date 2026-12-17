@@ -139,7 +139,7 @@ export default function TeacherDashboard() {
         {error ? (
           <p className="text-sm text-destructive">{error}</p>
         ) : (
-          <ProgressBars stats={stats} />
+          <ProgressBars stats={stats} isAdmin={false} />
         )}
       </div>
       <div className="flex flex-col gap-4">
