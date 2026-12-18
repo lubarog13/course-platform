@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { MDXEditorMethods } from "@mdxeditor/editor";
 import { FormProvider, useForm, useWatch, type Resolver, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -35,7 +36,7 @@ import {
 } from "./lessonEditDraft";
 import { useHotkeys } from "react-hotkeys-hook";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import { CircleQuestionMarkIcon, DownloadIcon, FileIcon, PlusIcon, XIcon } from "lucide-react";
+import { CircleQuestionMarkIcon, DownloadIcon, FileIcon, PlusIcon, TrashIcon, XIcon } from "lucide-react";
 import TestQuestionEdit from "./TestQuestionEdit";
 import TestQuestionsFileHelpDialog from "./TestQuestionsFileHelpDialog";
 import LessonEditHelpDialog from "./LessonEditHelpDialog";
@@ -43,11 +44,13 @@ import { DragDropProvider } from "@dnd-kit/react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_QUESTIONS, fromCsv, fromXlsx, TestQuestionTransfer, toCsv, toTestQuestionTransfer, toXlsx, transferToTestQuestionDto } from "./testForm";
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 
 
 type LessonEditProps = {
   lesson: LessonFullDto;
   onSaved?: (lesson: LessonFullDto) => void;
+  onDeleted?: (lessonId: number, courseId?: number | null) => void;
   isNew: boolean;
   userId: number;
 };
@@ -62,7 +65,8 @@ function estimatedTextDuration(text: string) {
   return Math.max(1, Math.floor(text.length / 10));
 }
 
-export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEditProps) {
+export default function LessonEdit({ lesson, isNew,  onSaved, onDeleted, userId }: LessonEditProps) {
+  const router = useRouter();
   const editorRef = useRef<MDXEditorMethods>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +116,10 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
 
   const [questionsChanged, setQuestionsChanged] = useState(false);
   const [showHowDialog, setShowHowDialog] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteBlocked, setDeleteBlocked] = useState<string | null>(null);
+  const [canUnpublish, setCanUnpublish] = useState(false);
   const draftLessonIdRef = useRef<number>(lesson.id < 1 ? -1 : lesson.id);
   const draftTimerRef = useRef<number | null>(null);
 
@@ -470,6 +478,112 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
     )();
   };
 
+  const currentLessonId = openedLessonId.current ?? lesson.id;
+
+  const resolveCourseId = async () => {
+    const partId = Number(getValues("coursePartId") || lesson.coursePartId);
+    if (!Number.isFinite(partId) || partId < 1) return null;
+    const part = courseParts.find((item) => item.id === partId);
+    if (part?.course?.id) return part.course.id;
+    if (part?.courseId) return part.courseId;
+    try {
+      const response = await fetch(`/api/course-part/${partId}`);
+      if (!response.ok) return null;
+      const data = (await response.json()) as { courseId?: number };
+      return typeof data.courseId === "number" ? data.courseId : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const unpublishLesson = async () => {
+    if (currentLessonId < 1) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/lesson/${currentLessonId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publishedAt: null }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(body?.error ?? "Не удалось снять урок с публикации");
+      }
+      const saved = body as LessonFullDto;
+      const formValues = toLessonFormValues(saved);
+      reset(formValues);
+      setPublishedAt(null);
+      setDeleteBlocked(null);
+      setCanUnpublish(false);
+      setIsDeleteDialogOpen(false);
+      toast.add({
+        title: "Урок снят с публикации",
+        description: "Студенты больше не увидят этот урок. Его можно удалить позже.",
+        type: "success",
+      });
+      onSaved?.(saved);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Не удалось снять урок с публикации",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const deleteLesson = async () => {
+    if (currentLessonId < 1) {
+      setIsDeleteDialogOpen(false);
+      onDeleted?.(lesson.id, await resolveCourseId());
+      return;
+    }
+    setDeleting(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/lesson/${currentLessonId}`, {
+        method: "DELETE",
+      });
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+        canUnpublish?: boolean;
+      } | null;
+      if (response.status === 409) {
+        setDeleteBlocked(body?.error ?? "Урок нельзя удалить");
+        setCanUnpublish(Boolean(body?.canUnpublish));
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(body?.error ?? "Не удалось удалить урок");
+      }
+      clearLessonEditDraft(userId, currentLessonId);
+      setIsDeleteDialogOpen(false);
+      toast.add({
+        title: "Урок удалён",
+        description: "Урок успешно удалён",
+        type: "success",
+      });
+      const courseId = await resolveCourseId();
+      onDeleted?.(currentLessonId, courseId);
+      if (!onDeleted) {
+        router.replace(
+          courseId ? `/editor?courseId=${courseId}` : "/editor",
+        );
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Не удалось удалить урок";
+      setError(message);
+      toast.add({
+        title: "Ошибка",
+        description: message,
+        type: "error",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const submitForm: SubmitHandler<LessonFormValues> = (values) =>
     onSubmit(values);
 
@@ -480,6 +594,55 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
 
   return (
     <FormProvider {...form}>
+      <AlertDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={(open) => {
+          setIsDeleteDialogOpen(open);
+          if (!open) {
+            setDeleteBlocked(null);
+            setCanUnpublish(false);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {deleteBlocked ? "Урок нельзя удалить" : "Удалить урок"}
+            </AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogDescription>
+            {deleteBlocked
+              ? deleteBlocked
+              : `Вы уверены, что хотите удалить урок ${lesson.name || "без названия"}?`}
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <Button
+              variant="outline"
+              disabled={deleting}
+              onClick={() => setIsDeleteDialogOpen(false)}
+            >
+              Отмена
+            </Button>
+            {deleteBlocked && canUnpublish ? (
+              <Button
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => void unpublishLesson()}
+              >
+                {deleting ? "Снятие…" : "Снять с публикации"}
+              </Button>
+            ) : deleteBlocked ? null : (
+              <Button
+                variant="destructive"
+                disabled={deleting}
+                onClick={() => void deleteLesson()}
+              >
+                {deleting ? "Удаление…" : "Удалить"}
+              </Button>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <form
         noValidate
         className="mx-auto flex w-full max-w-4xl flex-col gap-6"
@@ -537,6 +700,20 @@ export default function LessonEdit({ lesson, isNew,  onSaved, userId }: LessonEd
               onClick={() => void publishLesson()}
             >
               {publishedAt ? "Опубликовано" : "Опубликовать"}
+            </Button>
+          )}
+          {!isNew && currentLessonId > 0 && (
+            <Button
+              variant="destructive"
+              type="button"
+              disabled={saving || deleting}
+              onClick={() => {
+                setDeleteBlocked(null);
+                setCanUnpublish(false);
+                setIsDeleteDialogOpen(true);
+              }}
+            >
+              <TrashIcon className="w-4 h-4" />
             </Button>
           )}
           </div>

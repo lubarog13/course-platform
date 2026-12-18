@@ -244,6 +244,7 @@ const rimlyanamParts: PartSeed[] = [
           "Авторство Павла, ситуация в римской церкви, цель послания и ключевой тезис Рим. 1:16–17.",
         durationSeconds: 25 * 60,
         videoTitle: "Римлянам — неделя 1: введение",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 2,
@@ -268,6 +269,7 @@ const rimlyanamParts: PartSeed[] = [
 1. Прочитать Рим. 1.
 2. Ответить на вопросы для размышления.
 3. Сформулировать собственное понимание выражения «праведный верою жив будет».`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 3,
@@ -286,6 +288,7 @@ const rimlyanamParts: PartSeed[] = [
 
 ### Место в корпусе Павловых писаний
 Римлянам — наиболее систематичное изложение Павлова богословия: грех, закон, оправдание, освящение, предопределение и практическая жизнь.`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 4,
@@ -391,6 +394,7 @@ const rimlyanamParts: PartSeed[] = [
         description: "Божий гнев, нечестие язычников и иудеев, нужда всех людей в спасении.",
         durationSeconds: 30 * 60,
         videoTitle: "Римлянам — неделя 2: грех (гл. 1–3)",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 2,
@@ -399,6 +403,7 @@ const rimlyanamParts: PartSeed[] = [
         description: "Оправдание не по делам закона, пример Авраама, мир и примирение с Богом.",
         durationSeconds: 30 * 60,
         videoTitle: "Римлянам — неделя 2: оправдание (гл. 3–5)",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 3,
@@ -423,6 +428,7 @@ const rimlyanamParts: PartSeed[] = [
 
 ### Для самостоятельного изучения
 Сравнить понятия «закон» и «благодать» в Рим. 3–5 и составить собственную таблицу различий.`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 4,
@@ -437,6 +443,7 @@ const rimlyanamParts: PartSeed[] = [
 Вера Авраама предшествует обрезанию и закону Моисея. Таким образом, он становится отцом всех верующих — и иудеев, и язычников.
 
 Оправдание приводит к плодам: миру с Богом, доступу к благодати, надежде и радости даже в страданиях (Рим. 5).`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 5,
@@ -446,6 +453,7 @@ const rimlyanamParts: PartSeed[] = [
         points: 15,
         passingScore: 10,
         durationSeconds: 20 * 60,
+        publishedAt: new Date(),
       },
     ],
   },
@@ -462,6 +470,7 @@ const rimlyanamParts: PartSeed[] = [
         description: "Соединение со Христом в смерти и воскресении; борьба плоти и духа.",
         durationSeconds: 28 * 60,
         videoTitle: "Римлянам — неделя 3: гл. 6–7",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 2,
@@ -470,6 +479,7 @@ const rimlyanamParts: PartSeed[] = [
         description: "Уверенность верующего: ничто не отлучит нас от любви Божией.",
         durationSeconds: 28 * 60,
         videoTitle: "Римлянам — неделя 3: гл. 8",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 3,
@@ -499,6 +509,7 @@ const rimlyanamParts: PartSeed[] = [
 3. **Гл. 11** — остаток Израиля, привитие язычников и будущая полнота.
 
 Разные богословские традиции по-разному толкуют эти главы; важно удерживать вместе суверенитет Бога и призыв к вере.`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 5,
@@ -515,6 +526,7 @@ const rimlyanamParts: PartSeed[] = [
 
 ### Для самостоятельного изучения
 Разобрать трудные места Рим. 9–11 и написать краткое эссе (1–2 страницы) по одной из тем выше.`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 6,
@@ -524,7 +536,8 @@ const rimlyanamParts: PartSeed[] = [
         points: 15,
         passingScore: 10,
         durationSeconds: 20 * 60,
-      },
+        publishedAt: new Date(),
+          },
     ],
   },
   {
@@ -540,6 +553,7 @@ const rimlyanamParts: PartSeed[] = [
         description: "Преобразование ума, любовь к ближнему и отношение к властям.",
         durationSeconds: 30 * 60,
         videoTitle: "Римлянам — неделя 4: гл. 12–13",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 2,
@@ -548,6 +562,7 @@ const rimlyanamParts: PartSeed[] = [
         description: "Немощные в вере, взаимное принятие, приветствия и славословие.",
         durationSeconds: 28 * 60,
         videoTitle: "Римлянам — неделя 4: гл. 14–16",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 3,
@@ -573,6 +588,7 @@ const rimlyanamParts: PartSeed[] = [
 
 ### Для самостоятельного изучения
 Составить личный план применения принципов Рим. 12–15 на ближайший месяц.`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 4,
@@ -582,6 +598,7 @@ const rimlyanamParts: PartSeed[] = [
         points: 30,
         passingScore: 20,
         durationSeconds: 40 * 60,
+        publishedAt: new Date(),
       },
     ],
   },
@@ -602,6 +619,7 @@ const evangeliyaParts: PartSeed[] = [
           "Общий сюжет четырёх Евангелий, их аудитория и значение внимательного сравнения текстов.",
         durationSeconds: 30 * 60,
         videoTitle: "Евангелия — недели 1–2: введение и синоптики",
+        publishedAt: new Date(),
       },
       {
         sortOrder: 2,
@@ -620,6 +638,7 @@ const evangeliyaParts: PartSeed[] = [
 
 ### Для сравнения
 Прочитайте Мф. 8:23–27 и Мк. 4:35–41. Отметьте общие события и детали, которые каждый рассказчик выделяет особо. Сравнение помогает видеть акценты текста, не сводя Евангелия к одному пересказу.`,
+        publishedAt: new Date(),
       },
       {
         sortOrder: 3,
@@ -631,6 +650,7 @@ const evangeliyaParts: PartSeed[] = [
         durationSeconds: 15 * 60,
         timeLimitSeconds: 15 * 60,
         maxAttempts: 3,
+        publishedAt: new Date(),
         questions: [
           {
             sortOrder: 1,
@@ -690,7 +710,8 @@ const evangeliyaParts: PartSeed[] = [
         sortOrder: 1,
         type: "video",
         name: "Видеолекция: Евангелие от Луки",
-        description:
+        publishedAt: new Date(),
+        description:  
           "Структура Евангелия, внимание к людям на обочине общества и путь Иисуса к Иерусалиму.",
         durationSeconds: 32 * 60,
         videoTitle: "Евангелия — недели 3–4: Лука и притчи",
@@ -699,6 +720,7 @@ const evangeliyaParts: PartSeed[] = [
         sortOrder: 2,
         type: "text",
         name: "Практикум: читаем притчи Луки",
+        publishedAt: new Date(),
         description:
           "Наблюдение за сюжетом и неожиданным поворотом в притчах о милосердии и прощении.",
         durationSeconds: 25 * 60,
@@ -722,6 +744,7 @@ const evangeliyaParts: PartSeed[] = [
         description: "Самопроверка по темам милосердия, прощения и чтения притч.",
         points: 10,
         passingScore: 7,
+        publishedAt: new Date(),
         durationSeconds: 15 * 60,
         timeLimitSeconds: 15 * 60,
         maxAttempts: 3,
@@ -817,6 +840,7 @@ const evangeliyaParts: PartSeed[] = [
         description: "Проверка по синоптическим Евангелиям, Иоанну и ключевым темам курса.",
         points: 10,
         passingScore: 7,
+        publishedAt: new Date(),
         durationSeconds: 20 * 60,
         timeLimitSeconds: 20 * 60,
         maxAttempts: 3,

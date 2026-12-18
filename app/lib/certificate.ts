@@ -556,7 +556,7 @@ const courseProgressInclude = {
     where: { deletedAt: null },
     include: {
       lessons: {
-        where: { deletedAt: null },
+        where: { deletedAt: null, publishedAt: { not: null } },
         select: { id: true, type: true, required: true },
       },
     },

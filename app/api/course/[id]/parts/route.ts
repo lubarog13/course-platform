@@ -30,6 +30,7 @@ type CoursePartsSqlRow = {
   lesson_points: number | null;
   lesson_duration_seconds: number | null;
   lesson_required: boolean | null;
+  lesson_published_at: Date | null;
   user_completed: boolean | null;
   user_points: number | null;
 };
@@ -59,6 +60,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
   const isInstructor = course.instructors.length > 0;
   const isAdmin = session.user.role === "admin";
+  const canSeeDrafts = isInstructor || isAdmin;
 
   const enrollment = await prisma.userCourse.findFirst({
     where: {
@@ -96,6 +98,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       "Lesson"."points" AS lesson_points,
       "Lesson"."duration_seconds" AS lesson_duration_seconds,
       "Lesson"."required" AS lesson_required,
+      "Lesson"."published_at" AS lesson_published_at,
       "UserLesson".completed AS user_completed,
       "UserLesson".points AS user_points
     FROM "CoursePart"
@@ -107,6 +110,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     LEFT JOIN "Lesson"
       ON "CoursePart"."id" = "Lesson"."course_part_id"
       AND "Lesson"."deleted_at" IS NULL
+      AND (${canSeeDrafts} OR "Lesson"."published_at" IS NOT NULL)
     LEFT JOIN "UserLesson"
       ON "Lesson"."id" = "UserLesson"."lesson_id"
       AND "UserLesson"."user_id" = ${currentUser}
@@ -118,13 +122,17 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     ORDER BY "CoursePart"."sort_order", "Lesson"."sort_order"
   `;
 
+  const mapped = coursePartsFromSql(parts);
+  const visibleParts = canSeeDrafts
+    ? mapped
+    : mapped.filter((part) => part.lessons.length > 0);
   const first = parts[0];
   return NextResponse.json({
     courseId: first?.course_id ?? course.id,
     courseName: first?.course_name ?? course.name,
     courseProgress: first?.course_progress ?? enrollment?.progress ?? 0,
     courseStatus: first?.course_status ?? enrollment?.status ?? null,
-    parts: coursePartsFromSql(parts),
-    canEdit: isInstructor || isAdmin,
+    parts: visibleParts,
+    canEdit: canSeeDrafts,
   });
 }

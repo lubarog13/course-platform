@@ -34,7 +34,7 @@ import { Button } from '@/components/ui/button'
 import { ListSortDescending, ListSortAscending } from "lucide-react";
 
 
-export function CourseGrid({ forceRefresh = false, category = undefined }: {forceRefresh?: boolean, category?: string | undefined}) {
+export function CourseGrid({ forceRefresh = false, category = undefined, action = undefined }: {forceRefresh?: boolean, category?: string | undefined, action?: string | undefined}) {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [queryParams, setQueryParams] = useState<URLSearchParams | null>(null);
@@ -105,7 +105,7 @@ export function CourseGrid({ forceRefresh = false, category = undefined }: {forc
         : needEnrollmentParam === "0" || needEnrollmentParam === "false"
           ? false
           : undefined;
-    const enrolled = window.location.pathname === "/courses/user" ? true : undefined;
+    const enrolled = window.location.pathname === "/courses/user" || window.location.pathname === "/editor" ? true : undefined;
     if (queryPage!==page) {
       setPage(Number(queryPage));
     }
@@ -145,7 +145,7 @@ export function CourseGrid({ forceRefresh = false, category = undefined }: {forc
     if (typeof filters.needEnrollment === "boolean") {
       params.set("needEnrollment", filters.needEnrollment ? "1" : "0");
     }
-    if (window.location.pathname === "/courses/user") params.set("enrolled", "1");
+    if (window.location.pathname === "/courses/user" || window.location.pathname === "/editor") params.set("enrolled", "1");
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -308,6 +308,7 @@ if (loading && !data) {
           <CourseCard
             key={course.id}
             course={course}
+            action={action}
             updateFilters={updateFiltersFromCard}
             isEnrolled={(course.enrollments?.length ?? 0) > 0}
           />

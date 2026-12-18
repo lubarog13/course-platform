@@ -150,6 +150,9 @@ async function withUrls(
       ) {
         url = `/user/enrollments?tab=${notification.type === NotificationType.course_enrollment_request ? "enrollments" : "extensions"}`;
       }
+      else if (notification.type === NotificationType.course_deletion_request) {
+        url = "/user/dashboard";
+      }
       else if (notification.entityType === NotificationEntityType.course) {
         url = courseUrlById.get(entityId) ?? "";
       } else if (notification.entityType === NotificationEntityType.lesson) {

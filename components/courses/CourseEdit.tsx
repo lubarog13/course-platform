@@ -275,7 +275,24 @@ export default function CourseEdit({ course, isNew, onSaved, userId,  certificat
               ? new Date(draft.publishedAt)
               : draft.values.publishedAt,
           );
-          setCourseParts(draft.courseParts ?? []);
+          const liveById = new Map(
+            (course.courseParts ?? [])
+              .filter((item) => item.id != null)
+              .map((item) => [item.id, item]),
+          );
+          setCourseParts(
+            (draft.courseParts ?? []).map((part) => {
+              const live = part.id != null ? liveById.get(part.id) : undefined;
+              return live
+                ? {
+                    ...part,
+                    publishedAt: live.publishedAt ?? null,
+                    lessonCount: live.lessonCount,
+                    unpublishedLessonCount: live.unpublishedLessonCount,
+                  }
+                : part;
+            }),
+          );
           setCoursePartsChanged(true);
           setDraftRestoredAt(new Date(draft.updatedAt));
           setSavedAt(null);
@@ -515,7 +532,16 @@ export default function CourseEdit({ course, isNew, onSaved, userId,  certificat
   
     const onCoursePartDeleted = (part: CoursePartEditData) => {
       setCourseParts((current) => current.filter((item) => item.id !== part.id));
-      setCoursePartsChanged(true);
+      // Сохранённая часть уже удалена через API, повторно сохранять курс не нужно.
+      if (part.id == null || part.id < 1) {
+        setCoursePartsChanged(true);
+      }
+    };
+
+    const onCoursePartUnpublished = (part: CoursePartEditData) => {
+      setCourseParts((current) =>
+        current.map((item) => (item.id === part.id ? { ...item, ...part } : item)),
+      );
     };
 
     const onCoursePartAdd = () => {
@@ -986,6 +1012,7 @@ export default function CourseEdit({ course, isNew, onSaved, userId,  certificat
                   part={part}
                   onSaved={onCoursePartSaved}
                   onDeleted={onCoursePartDeleted}
+                  onUnpublished={onCoursePartUnpublished}
                 />
               ))}
               <Button type="button" onClick={onCoursePartAdd} className="min-h-11">Добавить часть курса <PlusIcon className="size-4" /></Button>

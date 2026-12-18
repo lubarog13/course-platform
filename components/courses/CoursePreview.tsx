@@ -1,7 +1,7 @@
 "use client";
 import { CourseDto } from "@/app/lib/courses";
 import MarkdownContent from "@/components/base/MarkdownContent";
-import { Star, LockIcon, PlayIcon, XIcon, PencilIcon, FlagIcon } from "lucide-react";
+import { Star, LockIcon, PlayIcon, XIcon, PencilIcon, FlagIcon, TrashIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
@@ -14,8 +14,18 @@ import CourseReviewModal from "@/components/courses/CourseReviewModal";
 import { CourseReviewCarousel } from "./CourseReviewCarousel";
 import { ReviewDto } from "@/app/lib/reviews";
 import ReportDialog from "../messages/ReportDialog";
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { toast } from "../ui/toast";
+import {type DeleteCourseResult} from "@/app/lib/courses";
+import { coursePartPublishLabel, deriveCoursePartPublishStatus } from "@/app/lib/coursePartPublish";
+import { Badge } from "@/components/ui/badge";
 
-export function CoursePreview({ course }: { course: CourseDto }) {
+function previewPartPublishLabel(part: CourseDto["parts"][number]) {
+  if (!("lessons" in part) || !Array.isArray(part.lessons)) return null;
+  return coursePartPublishLabel(deriveCoursePartPublishStatus(part.lessons));
+}
+
+export function CoursePreview({ course, canSeeDrafts = false }: { course: CourseDto; canSeeDrafts?: boolean }) {
   const router = useRouter();
   const {data: session, status} = useSession();
   const duration = useMemo(() => {
@@ -25,6 +35,9 @@ export function CoursePreview({ course }: { course: CourseDto }) {
   }, [course.durationSeconds]);
   const [enrollment, setEnrollment] = useState<UserCourse | null>(null);
   const [reviews, setReviews] = useState<ReviewDto[] | null>(null);
+  const [requested, setRequested] = useState<Boolean>(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteDialogLoading, setIsDeleteDialogLoading] = useState(false);
   let imageFile: string;
   if (course.coverFile?.url) {
     const filename =
@@ -63,9 +76,13 @@ export function CoursePreview({ course }: { course: CourseDto }) {
   }, [course.id]);
 
   const [isInstructor, setIsInstructor] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
     if (session?.user?.id && course.instructors.some(instructor => instructor.userId === Number(session.user.id))) {
       setIsInstructor(true);
+    }
+    if (session?.user?.role === "admin") {
+      setIsAdmin(true);
     }
   }, [session?.user?.id, course.instructors]);
 
@@ -119,8 +136,68 @@ export function CoursePreview({ course }: { course: CourseDto }) {
     setIsEnrollmentLoading(false);
   };
 
+
+  const deleteCourse = async () => {
+    setIsDeleteDialogLoading(true);
+    try {
+    const response = await fetch(`/api/course/${course.id}`, {
+      method: "DELETE",
+    });
+    if (response.ok) {
+      const data = (await response.json()) as DeleteCourseResult;
+      if (data.requested) {
+        toast.add({
+          title: "Заявка на удаление курса подана",
+          description: "Поскольку на курс записаны студенты или выданы сертификаты, заявка на удаление будет рассмотрена администратором.",
+          type: "success",
+        });
+        setRequested(true);
+      } else {
+        toast.add({
+          title: "Курс удален",
+          description: "Курс успешно удален",
+          type: "success",
+        });
+        router.push("/courses");
+      }
+    } else {
+      toast.add({
+        title: "Ошибка",
+        description: "Не удалось удалить курс",
+          type: "error",
+        });
+      }
+    } catch (error) {
+      toast.add({
+        title: "Ошибка",
+        description: "Не удалось удалить курс",
+        type: "error",
+      });
+    } finally {
+      setIsDeleteDialogLoading(false);
+    }
+  };
   return (
     <>
+    <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Подтвердите удаление курса</AlertDialogTitle>
+        </AlertDialogHeader>
+        {isAdmin ? (
+          <AlertDialogDescription>
+          Вы уверены, что хотите удалить курс {course.name}? Восстановление курса невозможно.
+        </AlertDialogDescription>) : (
+          <AlertDialogDescription>
+            Вы уверены, что хотите удалить курс {course.name}? Восстановление курса возможно только через администратора.
+          </AlertDialogDescription>
+        )}
+        <AlertDialogFooter>
+          <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Отмена</Button>
+          <Button variant="destructive" onClick={deleteCourse} disabled={isDeleteDialogLoading}>{isDeleteDialogLoading ? <Loader2 className="w-4 h-4 inline-block mr-2 animate-spin" /> : "Удалить"}</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     <ReportDialog courseId={course.id} type="course" isOpen={isReportOpen} onOpenChange={setIsReportOpen} />
     <Dialog open={isEnrollmentDialogOpen} onOpenChange={setIsEnrollmentDialogOpen}>
       <DialogContent className="max-w-md">
@@ -243,8 +320,13 @@ export function CoursePreview({ course }: { course: CourseDto }) {
               .sort((a, b) => a.sortOrder - b.sortOrder)
               .map((part, i) => (
                 <div key={part.id} className="mb-4">
-                  <h3 className="text-lg font-bold mb-2 text-gray-700 dark:text-gray-300">
+                  <h3 className="text-lg font-bold mb-2 text-gray-700 dark:text-gray-300 flex flex-wrap items-center gap-2">
                     {part.name}
+                    {canSeeDrafts && previewPartPublishLabel(part) ? (
+                      <Badge variant="outline" className="text-xs font-medium text-muted-foreground">
+                        {previewPartPublishLabel(part)}
+                      </Badge>
+                    ) : null}
                   </h3>
                   <MarkdownContent nodes={part.description ?? ""} />
                   {i < course.parts.length - 1 && (
@@ -395,15 +477,18 @@ export function CoursePreview({ course }: { course: CourseDto }) {
             )
           }
           {
-            isInstructor && (
+            (isInstructor || isAdmin) && (
+              <div className="flex gap-2">
               <Button
                 className="mb-4 col-span-2 h-12"
                 variant="outline"
                 onClick={() => router.push(`/editor/?courseId=${course.id}`)}
               >
                 <PencilIcon className="w-4 h-4 inline-block mr-2" />
-                Редактировать курс
+                Редактировать
               </Button>
+              {!requested && <Button variant="destructive" className="h-12 w-12" onClick={() => setIsDeleteDialogOpen(true)}><TrashIcon className="w-4 h-4" /></Button>}
+              </div>
             )
           }
           {canReview && (
@@ -426,8 +511,13 @@ export function CoursePreview({ course }: { course: CourseDto }) {
               .sort((a, b) => a.sortOrder - b.sortOrder)
               .map((part, i) => (
                 <div key={part.id}>
-                  <h3 className="text-lg font-bold mb-2 text-gray-700 dark:text-gray-300">
+                  <h3 className="text-lg font-bold mb-2 text-gray-700 dark:text-gray-300 flex flex-wrap items-center gap-2">
                     {part.name}
+                    {canSeeDrafts && previewPartPublishLabel(part) ? (
+                      <Badge variant="outline" className="text-xs font-medium text-muted-foreground">
+                        {previewPartPublishLabel(part)}
+                      </Badge>
+                    ) : null}
                   </h3>
                   <MarkdownContent nodes={part.description ?? ""} />
                   {i < course.parts.length - 1 && (

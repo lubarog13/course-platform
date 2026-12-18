@@ -7,7 +7,7 @@ import type { RecentUserDto } from "@/app/lib/user";
 import CertsTable from "./admin/CertsTable";
 import StudentsTable from "./admin/StudentsTable";
 
-const RECENT_DAYS = 7;
+const RECENT_DAYS = 100;
 
 export default function AdminDashboard() {
   const [students, setStudents] = useState<RecentUserDto[]>([]);
@@ -117,7 +117,7 @@ export default function AdminDashboard() {
             loading={loading}
           />
         )}
-        <div className="mx-auto mt-0 w-full max-w-sm rounded-lg border-t-2 border-primary-400 p-4 shadow-md dark:bg-gray-900 dark:text-white">
+        <div className="mx-auto mt-0 w-full max-w-sm rounded-lg border-t-2 border-primary-400 p-4 shadow-md bg-card dark:text-white">
           <div className="flex justify-between pb-4">
             <p className="text-xl font-bold">Ссылки</p>
           </div>
@@ -172,6 +172,7 @@ export default function AdminDashboard() {
       {/* 8. Заявки на запись */}
       {/* 9. Заявки на продление сроков */}
       {/* 10. Жалобы */}
+      {/* 11. Список удаленных курсов */}
       {/* 11. Список курсов без владельца */}
     </div>
   );

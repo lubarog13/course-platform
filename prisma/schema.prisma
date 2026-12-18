@@ -68,6 +68,7 @@ enum NotificationType {
   deadline_extension_request
   deadline_extension_request_accepted
   deadline_extension_request_rejected
+  course_deletion_request
 }
 
 enum NotificationEntityType {
@@ -115,6 +116,8 @@ model User {
   receivedMessages   Message[]               @relation("ReceivedMessages")
   notifications      Notification[]
   agreement          Agreement?
+  deletionRequests   CourseDeletionRequest[] @relation("CourseDeletionRequester")
+  reviewedDeletions  CourseDeletionRequest[] @relation("CourseDeletionReviewer")
   signature        File?     @relation("UserSignature", fields: [signatureId], references: [id])
   avatarFile       File?     @relation("UserAvatar", fields: [avatarFileId], references: [id])
 
@@ -190,6 +193,7 @@ model Course {
   enrollmentRequests UserEnrollmentRequest[]
   enrollments        UserCourse[]
   reviews            CourseReview[]
+  deletionRequests   CourseDeletionRequest[]
 
   @@map("Course")
 }
@@ -404,6 +408,26 @@ model DeadlineExtensionRequest {
   reviewedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+}
+
+/// Заявка преподавателя на удаление опубликованного курса со студентами
+model CourseDeletionRequest {
+  id           Int              @id @default(autoincrement())
+  courseId     Int              @map("course_id")
+  requestedById Int             @map("requested_by_id")
+  reason       String?          @db.Text
+  status       EnrollmentStatus @default(pending)
+  reviewedById Int?             @map("reviewed_by_id")
+  reviewedAt   DateTime?        @map("reviewed_at") @db.Timestamptz
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  requestedBy User   @relation("CourseDeletionRequester", fields: [requestedById], references: [id])
+  reviewedBy  User?  @relation("CourseDeletionReviewer", fields: [reviewedById], references: [id])
+
+  @@index([courseId, status])
+  @@map("CourseDeletionRequest")
 }
 
 model UserCourse {

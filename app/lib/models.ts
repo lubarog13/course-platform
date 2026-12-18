@@ -101,6 +101,7 @@ export const NotificationType = {
   deadline_extension_request: "deadline_extension_request",
   deadline_extension_request_accepted: "deadline_extension_request_accepted",
   deadline_extension_request_rejected: "deadline_extension_request_rejected",
+  course_deletion_request: "course_deletion_request",
 } as const;
 export type NotificationType =
   (typeof NotificationType)[keyof typeof NotificationType];

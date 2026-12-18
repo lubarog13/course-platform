@@ -20,6 +20,7 @@ import DeadlineBanner from "./DeadlineBanner";
 import ReportDialog from "../messages/ReportDialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { Skeleton } from "../ui/skeleton";
+import { Badge } from "../ui/badge";
 
 export function LessonViewSkeleton() {
   return (
@@ -359,8 +360,20 @@ export default function LessonView({
             </Button>
           </div>
         )}
-        <div className="text-2xl font-bold lg:flex-1 text-center w-full lg:w-auto flex-shrink-0  order-first lg:order-none">
+        <div className="text-2xl font-bold lg:flex-1 text-center w-full lg:w-auto flex-shrink-0  order-first lg:order-none flex flex-wrap items-center justify-center gap-2">
           {lesson.name}
+          {canEdit && lesson.publishedAt == null ? (
+            <div className="flex items-center gap-2 items-center">
+              <Badge variant="outline" className="text-xs font-medium text-muted-foreground">
+                Не опубликовано
+              </Badge>
+              <a href={`/editor?lessonId=${lessonId}`} className="block h-[fit-content]">
+                <Badge variant="outline" className="cursor-pointer hover:bg-muted hover:text-muted-foreground block text-xs font-medium text-muted-foreground">
+                  Опубликовать
+                </Badge>
+              </a>
+            </div>
+          ) : null}
         </div>
       </div>
       <div className="flex-1 p-6 relative">

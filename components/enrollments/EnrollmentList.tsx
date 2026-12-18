@@ -217,7 +217,7 @@ export default function EnrollmentList({ courseId }: { courseId?: number }) {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {enrollments.map((enrollment: EnrollmentDto) => {
           const busy = actionId === enrollment.id;
-          const isPending = enrollment.status === EnrollmentStatus.pending;
+          const isPending = enrollment.status === "in_progress" || enrollment.status === "pending";
 
           return (
             <Card key={enrollment.id} className={cn(cardClasses[enrollment.status])}>

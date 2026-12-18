@@ -111,6 +111,7 @@ export async function findLesson(id: number, userId: number, isTeacher: boolean,
   });
 
   if (!lesson) return null;
+  if (!isTeacher && lesson.publishedAt == null) return null;
 
   return {
     ...lesson,
@@ -122,7 +123,7 @@ export async function findLesson(id: number, userId: number, isTeacher: boolean,
 
 export async function findVideo(id: number): Promise<Video | null> {
   const video = await prisma.video.findUnique({
-    where: { id, deletedAt: null },
+    where: { id },
   });
   if (!video) return null;
   return video;
@@ -1657,4 +1658,130 @@ export async function saveTeacherTestScores(
             }
   }
   return findTestAttempt(attemptId, null);
+}
+
+async function lessonHasStudentFootprint(lessonId: number) {
+  const [progress, attempts] = await Promise.all([
+    prisma.userLesson.count({
+      where: {
+        lessonId,
+        OR: [
+          { completed: true },
+          { lastAccessedAt: { not: null } },
+          { timeSpentSeconds: { gt: 0 } },
+          { videoProgressSeconds: { gt: 0 } },
+          { points: { gt: 0 } },
+        ],
+      },
+    }),
+    prisma.testAttempt.count({
+      where: { lessonId },
+    }),
+  ]);
+  return progress > 0 || attempts > 0;
+}
+
+export async function refreshCourseEnrollmentsProgress(courseId: number) {
+  const enrollments = await prisma.userCourse.findMany({
+    where: { courseId, status: { not: "dropped" } },
+    select: { userId: true },
+  });
+  for (const enrollment of enrollments) {
+    await refreshCourseProgress(enrollment.userId, courseId);
+  }
+}
+
+export type DeleteLessonResult =
+  | { deleted: true; id: number; deletedAt: Date }
+  | {
+      deleted: false;
+      canUnpublish: boolean;
+      message: string;
+    };
+
+/**
+ * Soft-delete урока.
+ * Черновик курса / неопубликованный урок / урок без студенческого следа — сразу.
+ * Опубликованный урок на живом курсе с прогрессом студентов — только unpublish.
+ */
+export async function deleteLesson(
+  lessonId: number,
+  actor: { id: number; role: Role },
+): Promise<DeleteLessonResult> {
+  const lesson = await prisma.lesson.findFirst({
+    where: { id: lessonId, deletedAt: null },
+    select: {
+      id: true,
+      publishedAt: true,
+      required: true,
+      coursePart: {
+        select: {
+          courseId: true,
+          deletedAt: true,
+          course: { select: { publishedAt: true, deletedAt: true } },
+        },
+      },
+    },
+  });
+
+  if (
+    !lesson ||
+    lesson.coursePart.deletedAt ||
+    lesson.coursePart.course.deletedAt
+  ) {
+    throw new Error("Урок не найден", { cause: "not_found" });
+  }
+
+  const courseId = lesson.coursePart.courseId;
+  const staff = await isCourseStaff(courseId, actor.id, actor.role);
+  if (!staff) {
+    throw new Error("Нет прав на удаление урока", { cause: "forbidden" });
+  }
+
+  const coursePublished = lesson.coursePart.course.publishedAt != null;
+  const lessonPublished = lesson.publishedAt != null;
+  const hasFootprint = await lessonHasStudentFootprint(lessonId);
+
+  if (
+    actor.role !== "admin" &&
+    coursePublished &&
+    lessonPublished &&
+    hasFootprint
+  ) {
+    return {
+      deleted: false,
+      canUnpublish: true,
+      message:
+        "Урок уже проходили студенты. Снимите его с публикации вместо удаления.",
+    };
+  }
+
+  if (
+    actor.role !== "admin" &&
+    coursePublished &&
+    lesson.required &&
+    hasFootprint
+  ) {
+    const certificates = await prisma.certificate.count({
+      where: { revokedAt: null, userCourse: { courseId } },
+    });
+    if (certificates > 0) {
+      return {
+        deleted: false,
+        canUnpublish: lessonPublished,
+        message: lessonPublished
+          ? "Обязательный урок связан с выданными сертификатами. Снимите его с публикации вместо удаления."
+          : "Обязательный урок связан с выданными сертификатами, удалить его нельзя.",
+      };
+    }
+  }
+
+  const deletedAt = new Date();
+  await prisma.lesson.update({
+    where: { id: lessonId },
+    data: { deletedAt },
+  });
+  await refreshCourseEnrollmentsProgress(courseId);
+
+  return { deleted: true, id: lessonId, deletedAt };
 }

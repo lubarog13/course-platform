@@ -2,13 +2,17 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { jsonError, parseNumericId, prismaErrorResponse } from "@/app/lib/api";
 import {
+  deleteLesson,
   findLesson,
   lessonRecordFields,
   parseLessonBody,
+  refreshCourseEnrollmentsProgress,
   replaceLessonQuestions,
 } from "@/app/lib/lessons";
+import { isCourseStaff } from "@/app/lib/enrollment";
 import { prisma } from "@/app/lib/prisma";
 import { auth } from "@/auth";
+import type { Role } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -48,12 +52,32 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const lessonId = parseNumericId(id);
     const session = await auth();
-    if (!session?.user?.id) {
+    if (!session?.user?.id || !session.user.role) {
       return jsonError("Не авторизован", 401);
     }
     const existing = await findLesson(lessonId, Number(session?.user?.id), session?.user?.role !== "student", false, true);
     if (!existing) {
       return jsonError("Урок не найден", 404);
+    }
+
+    const part = await prisma.coursePart.findFirst({
+      where: {
+        id: existing.coursePartId,
+        deletedAt: null,
+        course: { deletedAt: null },
+      },
+      select: { courseId: true },
+    });
+    if (!part) {
+      return jsonError("Урок не найден", 404);
+    }
+    const staff = await isCourseStaff(
+      part.courseId,
+      Number(session.user.id),
+      session.user.role as Role,
+    );
+    if (!staff) {
+      return jsonError("Нет прав на редактирование урока", 403);
     }
 
     let body: unknown;
@@ -88,6 +112,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       }
     });
 
+    if (data.publishedAt !== undefined) {
+      await refreshCourseEnrollmentsProgress(part.courseId);
+    }
+
     const full = await findLesson(lessonId, Number(session?.user?.id), session?.user?.role !== "student", false, true);
     return NextResponse.json(full);
   } catch (error) {
@@ -103,23 +131,28 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const session = await auth();
-    if (!session?.user?.id) {
+    if (!session?.user?.id || !session.user.role) {
       return jsonError("Не авторизован", 401);
     }
     const lessonId = parseNumericId(id);
-    const userId = Number(session?.user?.id);
-    const existing = await findLesson(lessonId, userId, session?.user?.role !== "student", false, true);
-    if (!existing) {
-      return jsonError("Урок не найден", 404);
-    }
-
-    await prisma.lesson.update({
-      where: { id: lessonId },
-      data: { deletedAt: new Date() },
+    const result = await deleteLesson(lessonId, {
+      id: Number(session.user.id),
+      role: session.user.role as Role,
     });
-
-    return NextResponse.json({ id: lessonId, deletedAt: new Date() });
+    if (!result.deleted) {
+      return NextResponse.json(
+        { error: result.message, canUnpublish: result.canUnpublish },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json({ id: result.id, deletedAt: result.deletedAt });
   } catch (error) {
+    if (error instanceof Error && error.cause === "not_found") {
+      return jsonError(error.message, 404);
+    }
+    if (error instanceof Error && error.cause === "forbidden") {
+      return jsonError(error.message, 403);
+    }
     return prismaErrorResponse(error, "Урок");
   }
 }

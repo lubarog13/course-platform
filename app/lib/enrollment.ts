@@ -396,6 +396,7 @@ export async function listCourseStudentsForTeacher(
 
   const lessonWhere = {
     deletedAt: null,
+    publishedAt: { not: null },
     coursePart: { courseId: course.id, deletedAt: null },
   } as const;
 
@@ -497,7 +498,7 @@ export async function listCourseStudentsForTeacher(
 /**
  * Пересчитывает прогресс курса и его частей по пройденным урокам
  * и записывает его в UserCourse / UserCoursePart.
- * Доля: уроки с completed / все неудалённые уроки курса.
+ * Доля: уроки с completed / все опубликованные неудалённые уроки курса.
  */
 export async function refreshCourseProgress(userId: number, courseId: number) {
   const [parts, enrollment] = await Promise.all([
@@ -507,7 +508,7 @@ export async function refreshCourseProgress(userId: number, courseId: number) {
       select: {
         id: true,
         lessons: {
-          where: { deletedAt: null },
+          where: { deletedAt: null, publishedAt: { not: null } },
           select: { id: true },
         },
       },

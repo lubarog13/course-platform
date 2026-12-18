@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import {
   courseSingleInclude,
+  deleteCourse,
   findCourse,
   jsonError,
   parseCourseBody,
@@ -42,7 +43,17 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
   }
 
-  return NextResponse.json(toCourseFullDto(serializeCourse(course)));
+  const actorId = session?.user?.id ? Number(session.user.id) : null;
+  const canSeeDrafts =
+    session?.user?.role === "admin" ||
+    (actorId != null &&
+      course.instructors.some((item) => item.userId === actorId));
+  const dto = toCourseFullDto(serializeCourse(course));
+  if (!canSeeDrafts) {
+    dto.courseParts = dto.courseParts.filter((part) => part.publishedAt != null);
+  }
+
+  return NextResponse.json(dto);
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
@@ -93,7 +104,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     });
 
     if (parts !== undefined) {
-      await syncCourseParts(existing.id, parts);
+      await syncCourseParts(existing.id, parts, {
+        id: actorId,
+        role: session.user.role as Role,
+      });
     }
 
     if (coTeacherIds !== undefined) {
@@ -139,20 +153,34 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     return jsonError("Курс не найден", 404);
   }
 
-  const staff = await isCourseStaff(
-    existing.id,
-    Number(session.user.id),
-    session.user.role as Role,
-  );
-  if (!staff) {
-    return jsonError("Нет прав на удаление курса", 403);
+  try {
+    const result = await deleteCourse(existing, {
+      id: Number(session.user.id),
+      role: session.user.role as Role,
+    });
+    if (result.requested) {
+      return NextResponse.json(
+        {
+          requested: true,
+          alreadyPending: result.alreadyPending,
+          request: result.request,
+          message: result.alreadyPending
+            ? "Заявка на удаление уже ожидает решения администратора"
+            : "Заявка на удаление отправлена администратору",
+        },
+        { status: 202 },
+      );
+    }
+    return NextResponse.json(
+      toCourseFullDto(serializeCourse(result.course as never)),
+    );
+  } catch (error) {
+    if (error instanceof Error && error.cause === "forbidden") {
+      return jsonError(error.message, 403);
+    }
+    if (error instanceof Error && error.cause === "not_found") {
+      return jsonError(error.message, 404);
+    }
+    return prismaErrorResponse(error);
   }
-
-  const course = await prisma.course.update({
-    where: { id: existing.id },
-    data: { deletedAt: new Date() },
-    include: courseSingleInclude,
-  });
-
-  return NextResponse.json(toCourseFullDto(serializeCourse(course as never)));
 }

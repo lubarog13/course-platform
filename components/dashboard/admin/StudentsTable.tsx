@@ -72,10 +72,10 @@ export default function StudentsTable({
             <TableHeader>
               <TableRow>
                 <TableHead>ФИО</TableHead>
+                <TableHead>Дата регистрации</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Телефон</TableHead>
                 <TableHead>Роль</TableHead>
-                <TableHead>Дата регистрации</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -84,6 +84,7 @@ export default function StudentsTable({
                   <TableCell>
                     <a href={`/user/profile/${student.id}`} className="hover:underline">{getFio(student.surname, student.name, student.patronymic)}</a>
                   </TableCell>
+                  <TableCell>{formatDate(student.createdAt)}</TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-1.5">
                       <a href={`mailto:${student.email}`} className="hover:underline">{student.email}</a>
@@ -98,7 +99,6 @@ export default function StudentsTable({
                     <a href={`tel:${student.phone}`} className="hover:underline">{student.phone}</a>
                   ) : "—"}</TableCell>
                   <TableCell>{roleLabel(student.role)}</TableCell>
-                  <TableCell>{formatDate(student.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

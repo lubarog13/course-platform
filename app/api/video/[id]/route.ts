@@ -50,12 +50,11 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
       return jsonError("Видео не найдено", 404);
     }
 
-    await prisma.video.update({
+    await prisma.video.delete({
       where: { id: videoId },
-      data: { deletedAt: new Date() },
     });
 
-    return NextResponse.json({ id: videoId, deletedAt: new Date() });
+    return NextResponse.json({ id: videoId });
   } catch (error) {
     return prismaErrorResponse(error);
   }

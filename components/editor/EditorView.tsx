@@ -12,6 +12,8 @@ import type { CourseFullDto } from "@/app/lib/courses";
 import CourseEdit from "../courses/CourseEdit";
 import ErrorView from "../layout/error-view";
 import { COURSE_DEFAULT_DESCRIPTION } from "@/lib/consts";
+import { Toggle } from "../ui/toggle";
+import { CourseGrid } from "../courses/CourseGrid";
 
 function createDefaultLesson(overrides?: Partial<LessonFullDto>): LessonFullDto {
   return {
@@ -130,7 +132,6 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
             setCourse(createDefaultCourse());
             return;
           }
-          setError("Нечего редактировать");
           return;
         }
 
@@ -183,17 +184,13 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
     return <Loading text="Загрузка материала..." />;
   }
 
-  if (error) {
-    return <ErrorView title="Ошибка загрузки" text={error} showReloadButton={true} showBackButton={true} />;
-  }
-
   if (userId === null) {
     return <ErrorView title="Ошибка доступа" text="Этот раздел доступен только для преподавателей" type="access_denied" showReloadButton={false} showBackButton={true} />;
   }
 
   return (
     <div className="py-2">
-      {lesson ? (
+      {!error && lesson ? (
         <LessonEdit
           key={`lesson-${lesson.id < 1 ? "new" : lesson.id}`}
           lesson={lesson}
@@ -206,9 +203,17 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
               router.replace(`/editor?lessonId=${saved.id}`);
             }
           }}
+          onDeleted={(_lessonId, courseId) => {
+            setLesson(null);
+            if (courseId) {
+              router.replace(`/editor?courseId=${courseId}`);
+              return;
+            }
+            router.replace("/editor");
+          }}
           userId={userId}
         />
-      ) : course ? (
+      ) : !error && course ? (
         <CourseEdit
           key={`course-${course.id < 1 ? "new" : course.id}`}
           course={course}
@@ -227,7 +232,20 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
           partId={coursePartId ?? undefined}
         />
       ) : (
-        <NotFound text="Материал не найден" showHomeButton={true} />
+        
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+          {error && (
+            <div className="border border-border rounded-lg p-4 bg-destructive/5 text-destructive border-destructive">
+              {error}
+            </div>)}
+          <h2 className="text-2xl font-bold">Создайте новый</h2>
+          <div className="flex gap-2">
+            <a href="/editor?type=lesson"><Toggle size="lg" variant="outline"  value="lesson">Урок</Toggle></a>
+            <a href="/editor?type=course"><Toggle size="lg" variant="outline" value="course">Курс</Toggle></a>
+          </div>
+          <h2 className="text-2xl font-bold">Или выберите существующий курс</h2>
+          <CourseGrid action="edit" />
+          </div>
       )}
     </div>
   );

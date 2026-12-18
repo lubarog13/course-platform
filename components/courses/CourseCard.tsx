@@ -17,10 +17,12 @@ import { Star, StarOff, StarHalf, Clock, Unlock, Lock } from 'lucide-react';
 
 export function CourseCard({
   course,
+  action,
   updateFilters,
   isEnrolled,
 }: {
   course: CourseDto;
+  action?: string;
   updateFilters: (filters: { tag?: string } & CourseListQuery) => void;
   isEnrolled?: boolean;
 }) {
@@ -99,7 +101,7 @@ export function CourseCard({
         <CardTitle className="text-lg">{course.name}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col flex-1">
-        <p className="text-zinc-500 dark:text-zinc-300 text-sm">
+        {!action && <p className="text-zinc-500 dark:text-zinc-300 text-sm">
           <span className="underline mr-1">Преподаватель:</span>
           {course.instructors.length > 0
             ? course.instructors
@@ -110,7 +112,7 @@ export function CourseCard({
                 )
                 .join(", ")
             : "не указан"}
-        </p>
+        </p>}
         <div className="flex items-center gap-3 mt-auto pt-2">
           <div className="flex items-center gap-1">
             <Clock className="w-4 h-4 text-muted-foreground" />
@@ -144,7 +146,7 @@ export function CourseCard({
         </div>
       </CardContent>
       <CardFooter className="gap-3">
-        <Button
+        {!action && <Button
           className="flex-1"
           onClick={(event) => {
             event.stopPropagation();
@@ -152,7 +154,16 @@ export function CourseCard({
           }}
         >
           Посмотреть курс
-        </Button>
+        </Button>}
+        {action === "edit" && <Button
+          className="flex-1"
+          onClick={(event) => {
+            event.stopPropagation();
+            router.push(`/editor?courseId=${course.id}`);
+          }}
+        >
+          Редактировать
+        </Button>}
         <div className="flex items-center gap-2">
           {course.rating && course.rating > 0 ? (
             <Star className="w-4 h-4 text-yellow-500" />

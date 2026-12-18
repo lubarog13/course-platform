@@ -1,5 +1,7 @@
 "use client";
 import { CoursePartDto } from "@/app/lib/courseParts";
+import { coursePartPublishLabel } from "@/app/lib/coursePartPublish";
+import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AlertCircleIcon, ChevronDown, PlusCircle } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -65,7 +67,14 @@ export default function CourseSidebar({courseParts, courseName, courseId, opened
                         <Collapsible className="mb-4" key={coursePart.id} open={openedIndex === index} onOpenChange={(open) => setOpenedIndex(open ? index : null)}>
                             <CollapsibleTrigger className="flex items-center gap-3 cursor-pointer hover:text-gray-800 dark:hover:text-gray-200">
                             <div className="flex flex-col gap-2">
-                                <h2 className={`text-lg text-left ${coursePart.userProgress?.completed ? "text-green-500" : ""} ${checkDeadlinePassed(coursePart) ? "text-gray-500" : ""}`}>{coursePart.name}</h2>
+                                <div className="flex flex-wrap items-center gap-2">
+                                <h2 className={`text-lg text-left ${coursePart.userProgress?.completed ? "text-green-500" : ""} ${checkDeadlinePassed(coursePart) ? "text-gray-500" : ""} ${canEdit && coursePartPublishLabel(coursePart) ? "text-muted-foreground" : ""}`}>{coursePart.name}</h2>
+                                {canEdit && coursePartPublishLabel(coursePart) ? (
+                                  <Badge variant="outline" className="text-xs text-muted-foreground">
+                                    {coursePartPublishLabel(coursePart)}
+                                  </Badge>
+                                ) : null}
+                                </div>
                                 {coursePart.userProgress?.deadline && <div className={`text-sm text-left ${checkDeadlinePassed(coursePart) ? "text-gray-300 dark:text-gray-600" : "text-gray-500"}`}>Сдать до: {new Date(coursePart.userProgress.deadline).toLocaleDateString()}</div>}
                                 </div>
                                 <ChevronDown className={`w-5 h-5 flex-shrink-0 transition-transform ${openedIndex === index ? "rotate-180" : ""}`} />
@@ -80,7 +89,14 @@ export default function CourseSidebar({courseParts, courseName, courseId, opened
 
                                             </ItemMedia>
                                             <ItemContent>
-                                                <ItemTitle className={lesson.id === openedLessonId ? 'font-bold' : ''}>{lesson.name}</ItemTitle>
+                                                <ItemTitle className={`${lesson.id === openedLessonId ? "font-bold" : ""} ${canEdit && lesson.publishedAt == null ? "text-muted-foreground" : ""}`}>
+                                                    {lesson.name}
+                                                    {canEdit && lesson.publishedAt == null ? (
+                                                      <Badge variant="outline" className="text-xs text-muted-foreground">
+                                                        Не опубликовано
+                                                      </Badge>
+                                                    ) : null}
+                                                </ItemTitle>
                                                 <ItemDescription>{lesson.description}</ItemDescription>
                                             </ItemContent>
                                             <ItemContent className="justify-end flex flex-col align-end">

@@ -1,4 +1,4 @@
-import type { CoursePart, Lesson, UserLesson } from "@prisma/client";
+import type { CoursePart, Lesson, Role, UserLesson } from "@prisma/client";
 
 import {
   asOptionalInt,
@@ -9,13 +9,27 @@ import {
   requireObject,
 } from "@/app/lib/api";
 import { prisma } from "@/app/lib/prisma";
+import { isCourseStaff } from "@/app/lib/enrollment";
+import { refreshCourseEnrollmentsProgress } from "@/app/lib/lessons";
+import { deriveCoursePartPublishStatus } from "@/app/lib/coursePartPublish";
+
+export {
+  coursePartPublishLabel,
+  deriveCoursePartPublishStatus,
+  type CoursePartPublishStatus,
+} from "@/app/lib/coursePartPublish";
 
 export type LessonDto = Pick<Lesson, "id" | "name" | "description" | "sortOrder" | "type" | "points" | "durationSeconds" | "required"> & {
+  publishedAt?: Date | string | null;
   userProgress?: Pick<UserLesson, "completed" | "points"> | null;
 };
 
 export type CoursePartDto = CoursePart & {
   lessons: LessonDto[];
+  /** Вычисляется по урокам: у части нет своего publishedAt. */
+  publishedAt?: Date | null;
+  lessonCount?: number;
+  unpublishedLessonCount?: number;
   userProgress?: {
     completed: boolean;
     progress: number;
@@ -67,6 +81,7 @@ export function coursePartsFromSql(response: any[]): CoursePartDto[] {
         points: item["lesson_points"],
         durationSeconds: item["lesson_duration_seconds"],
         required: item["lesson_required"],
+        publishedAt: item["lesson_published_at"] != null ? new Date(item["lesson_published_at"]) : null,
         userProgress:
           item["user_completed"] != null || item["user_points"] != null
             ? {
@@ -76,6 +91,9 @@ export function coursePartsFromSql(response: any[]): CoursePartDto[] {
             : null,
       });
     }
+  }
+  for (const part of result) {
+    Object.assign(part, deriveCoursePartPublishStatus(part.lessons));
   }
   return result;
 }
@@ -94,7 +112,9 @@ export type CoursePartEditData = {
   description?: string | null;
   sortOrder?: number;
   deadlineDays?: number | null;
-  publishedAt?: Date | null;
+  publishedAt?: Date | string | null;
+  lessonCount?: number;
+  unpublishedLessonCount?: number;
 };
 
 export function parseCoursePartBody(
@@ -150,6 +170,7 @@ export async function findCoursePart(id: number, showDeleted: boolean = false, s
           type: true,
           points: true,
           durationSeconds: true,
+          publishedAt: true,
         },
       },
     },
@@ -176,6 +197,7 @@ export async function listCourseParts(courseId: number | null, userId: number | 
           type: true,
           points: true,
           durationSeconds: true,
+          publishedAt: true,
         },
       },
       course: {
@@ -186,4 +208,173 @@ export async function listCourseParts(courseId: number | null, userId: number | 
       },
     },
   });
+}
+
+async function coursePartHasStudentFootprint(partId: number) {
+  const lessons = await prisma.lesson.findMany({
+    where: { coursePartId: partId, deletedAt: null },
+    select: { id: true },
+  });
+  const lessonIds = lessons.map((lesson) => lesson.id);
+
+  const [progress, attempts, partActivity] = await Promise.all([
+    lessonIds.length
+      ? prisma.userLesson.count({
+          where: {
+            lessonId: { in: lessonIds },
+            OR: [
+              { completed: true },
+              { lastAccessedAt: { not: null } },
+              { timeSpentSeconds: { gt: 0 } },
+              { videoProgressSeconds: { gt: 0 } },
+              { points: { gt: 0 } },
+            ],
+          },
+        })
+      : Promise.resolve(0),
+    lessonIds.length
+      ? prisma.testAttempt.count({
+          where: { lessonId: { in: lessonIds } },
+        })
+      : Promise.resolve(0),
+    prisma.userCoursePart.count({
+      where: {
+        coursePartId: partId,
+        OR: [
+          { completed: true },
+          { progress: { gt: 0 } },
+          { lastAccessedAt: { not: null } },
+        ],
+      },
+    }),
+  ]);
+
+  return progress > 0 || attempts > 0 || partActivity > 0;
+}
+
+export type DeleteCoursePartResult =
+  | { deleted: true; id: number; deletedAt: Date }
+  | {
+      deleted: false;
+      canUnpublish: boolean;
+      message: string;
+    };
+
+/**
+ * Soft-delete части курса вместе с её уроками.
+ * Черновик курса / часть без опубликованных уроков / без студенческого следа — сразу.
+ * Если опубликованные уроки части уже проходили — только unpublish.
+ */
+export async function deleteCoursePart(
+  partId: number,
+  actor: { id: number; role: Role },
+): Promise<DeleteCoursePartResult> {
+  const part = await prisma.coursePart.findFirst({
+    where: { id: partId, deletedAt: null },
+    select: {
+      id: true,
+      courseId: true,
+      course: { select: { publishedAt: true, deletedAt: true } },
+      lessons: {
+        where: { deletedAt: null },
+        select: { id: true, publishedAt: true, required: true },
+      },
+    },
+  });
+
+  if (!part || part.course.deletedAt) {
+    throw new Error("Часть курса не найдена", { cause: "not_found" });
+  }
+
+  const staff = await isCourseStaff(part.courseId, actor.id, actor.role);
+  if (!staff) {
+    throw new Error("Нет прав на удаление части курса", { cause: "forbidden" });
+  }
+
+  const coursePublished = part.course.publishedAt != null;
+  const hasPublishedLessons = part.lessons.some((lesson) => lesson.publishedAt != null);
+  const hasFootprint = await coursePartHasStudentFootprint(partId);
+
+  if (
+    actor.role !== "admin" &&
+    coursePublished &&
+    hasPublishedLessons &&
+    hasFootprint
+  ) {
+    return {
+      deleted: false,
+      canUnpublish: true,
+      message:
+        "Уроки этой части уже проходили студенты. Снимите часть с публикации вместо удаления.",
+    };
+  }
+
+  if (actor.role !== "admin" && coursePublished && hasFootprint) {
+    const requiredLessonIds = part.lessons
+      .filter((lesson) => lesson.required)
+      .map((lesson) => lesson.id);
+    if (requiredLessonIds.length > 0) {
+      const certificates = await prisma.certificate.count({
+        where: { revokedAt: null, userCourse: { courseId: part.courseId } },
+      });
+      if (certificates > 0) {
+        return {
+          deleted: false,
+          canUnpublish: hasPublishedLessons,
+          message: hasPublishedLessons
+            ? "В части есть обязательные уроки, связанные с выданными сертификатами. Снимите часть с публикации вместо удаления."
+            : "В части есть обязательные уроки, связанные с выданными сертификатами, удалить её нельзя.",
+        };
+      }
+    }
+  }
+
+  const deletedAt = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.coursePart.update({
+      where: { id: partId },
+      data: { deletedAt },
+    });
+    await tx.lesson.updateMany({
+      where: { coursePartId: partId, deletedAt: null },
+      data: { deletedAt },
+    });
+  });
+  await refreshCourseEnrollmentsProgress(part.courseId);
+
+  return { deleted: true, id: partId, deletedAt };
+}
+
+/** Скрывает часть от студентов: снимает с публикации все её уроки. */
+export async function unpublishCoursePart(
+  partId: number,
+  actor: { id: number; role: Role },
+) {
+  const part = await prisma.coursePart.findFirst({
+    where: { id: partId, deletedAt: null },
+    select: {
+      id: true,
+      courseId: true,
+      course: { select: { deletedAt: true } },
+    },
+  });
+
+  if (!part || part.course.deletedAt) {
+    throw new Error("Часть курса не найдена", { cause: "not_found" });
+  }
+
+  const staff = await isCourseStaff(part.courseId, actor.id, actor.role);
+  if (!staff) {
+    throw new Error("Нет прав на редактирование части курса", {
+      cause: "forbidden",
+    });
+  }
+
+  await prisma.lesson.updateMany({
+    where: { coursePartId: partId, deletedAt: null, publishedAt: { not: null } },
+    data: { publishedAt: null },
+  });
+  await refreshCourseEnrollmentsProgress(part.courseId);
+
+  return findCoursePart(partId, false, true);
 }
