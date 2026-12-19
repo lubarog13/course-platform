@@ -6,6 +6,7 @@ import type { RecentCertificateDto } from "@/app/lib/certificate";
 import type { RecentUserDto } from "@/app/lib/user";
 import CertsTable from "./admin/CertsTable";
 import StudentsTable from "./admin/StudentsTable";
+import { DeletionRequestList } from "./admin/DeletionRequestList";
 
 const RECENT_DAYS = 100;
 
@@ -142,14 +143,9 @@ export default function AdminDashboard() {
                 Сертификаты
               </Link>
             </li>
-            <li className="border-b py-2 dark:border-gray-600">
-              <Link href="/editor?type=course" className="dark:text-gray-300">
-                Редактор курсов
-              </Link>
-            </li>
-            <li className="py-2 dark:border-gray-600">
-              <Link href="/editor?type=lesson" className="dark:text-gray-300">
-                Редактор уроков
+            <li className="pt-2">
+              <Link href="/editor" className="dark:text-gray-300">
+                Редактор
               </Link>
             </li>
           </ul>
@@ -169,6 +165,7 @@ export default function AdminDashboard() {
         {/* 6. Последние сообщения от пользователей */}
         {/* 7. Пользователи без подтвержденной учетной записи */}
       </div>
+      <DeletionRequestList />
       {/* 8. Заявки на запись */}
       {/* 9. Заявки на продление сроков */}
       {/* 10. Жалобы */}

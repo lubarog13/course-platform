@@ -140,7 +140,7 @@ export async function PUT(request: NextRequest, context: RouteParams) {
   return PATCH(request, context);
 }
 
-export async function DELETE(_request: NextRequest, { params }: RouteParams) {
+export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const session = await auth();
   if (!session?.user?.id || !session.user.role) {
     return jsonError("Не авторизован", 401);
@@ -153,11 +153,48 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     return jsonError("Курс не найден", 404);
   }
 
+  let reason: string | undefined;
   try {
-    const result = await deleteCourse(existing, {
-      id: Number(session.user.id),
-      role: session.user.role as Role,
-    });
+    const text = await request.text();
+    if (text.trim()) {
+      const body: unknown = JSON.parse(text);
+      if (typeof body !== "object" || body === null || !("reason" in body)) {
+        return jsonError("Некорректные данные", 400);
+      }
+      if (body.reason != null && typeof body.reason !== "string") {
+        return jsonError("Причина удаления должна быть строкой", 400);
+      }
+      const trimmed =
+        typeof body.reason === "string" ? body.reason.trim() : "";
+      if (trimmed && trimmed.length < 5) {
+        return jsonError("Укажите причину удаления", 400);
+      }
+      if (trimmed) reason = trimmed;
+    }
+  } catch {
+    return jsonError("Некорректный JSON", 400);
+  }
+
+  try {
+    const result = await deleteCourse(
+      existing,
+      reason,
+      {
+        id: Number(session.user.id),
+        role: session.user.role as Role,
+      },
+    );
+    if ("needsAdminApproval" in result && result.needsAdminApproval) {
+      return NextResponse.json(
+        {
+          requested: false,
+          needsAdminApproval: true,
+          message:
+            "Для удаления курса нужно одобрение администратора. Укажите причину удаления.",
+        },
+        { status: 202 },
+      );
+    }
     if (result.requested) {
       return NextResponse.json(
         {

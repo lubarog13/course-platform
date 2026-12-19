@@ -6,7 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { declOfNum } from "@/lib/utils";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Loader2, MessageCirclePlus, StarOff, StarHalf } from "lucide-react";
 import { UserCourse } from "@prisma/client";
 import { useSession } from "next-auth/react";
@@ -15,7 +17,7 @@ import { CourseReviewCarousel } from "./CourseReviewCarousel";
 import { ReviewDto } from "@/app/lib/reviews";
 import ReportDialog from "../messages/ReportDialog";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
-import { toast } from "../ui/toast";
+import { toast } from "@/components/ui/toast"
 import {type DeleteCourseResult} from "@/app/lib/courses";
 import { coursePartPublishLabel, deriveCoursePartPublishStatus } from "@/app/lib/coursePartPublish";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +40,9 @@ export function CoursePreview({ course, canSeeDrafts = false }: { course: Course
   const [requested, setRequested] = useState<Boolean>(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleteDialogLoading, setIsDeleteDialogLoading] = useState(false);
+  const [isReasonDialogOpen, setIsReasonDialogOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [reasonError, setReasonError] = useState<string | null>(null);
   let imageFile: string;
   if (course.coverFile?.url) {
     const filename =
@@ -137,37 +142,52 @@ export function CoursePreview({ course, canSeeDrafts = false }: { course: Course
   };
 
 
-  const deleteCourse = async () => {
+  const deleteCourse = async (reason?: string) => {
     setIsDeleteDialogLoading(true);
+    setReasonError(null);
     try {
-    const response = await fetch(`/api/course/${course.id}`, {
-      method: "DELETE",
-    });
-    if (response.ok) {
-      const data = (await response.json()) as DeleteCourseResult;
-      if (data.requested) {
+      const response = await fetch(`/api/course/${course.id}`, {
+        method: "DELETE",
+        headers: reason ? { "Content-Type": "application/json" } : undefined,
+        body: reason ? JSON.stringify({ reason }) : undefined,
+      });
+      const data = (await response.json().catch(() => null)) as
+        | (DeleteCourseResult & { message?: string; error?: string })
+        | null;
+      if (!response.ok) {
+        toast.add({
+          title: "Ошибка",
+          description: data?.error ?? "Не удалось удалить курс",
+          type: "error",
+        });
+        return;
+      }
+      if (data && "needsAdminApproval" in data && data.needsAdminApproval) {
+        setIsDeleteDialogOpen(false);
+        setIsReasonDialogOpen(true);
+        return;
+      }
+      if (data?.requested) {
         toast.add({
           title: "Заявка на удаление курса подана",
-          description: "Поскольку на курс записаны студенты или выданы сертификаты, заявка на удаление будет рассмотрена администратором.",
+          description:
+            "Поскольку на курс записаны студенты или выданы сертификаты, заявка на удаление будет рассмотрена администратором.",
           type: "success",
         });
         setRequested(true);
-      } else {
-        toast.add({
-          title: "Курс удален",
-          description: "Курс успешно удален",
-          type: "success",
-        });
-        router.push("/courses");
+        setIsDeleteDialogOpen(false);
+        setIsReasonDialogOpen(false);
+        setDeleteReason("");
+        return;
       }
-    } else {
       toast.add({
-        title: "Ошибка",
-        description: "Не удалось удалить курс",
-          type: "error",
-        });
-      }
-    } catch (error) {
+        title: "Курс удален",
+        description: "Курс успешно удален",
+        type: "success",
+      });
+      setIsDeleteDialogOpen(false);
+      router.push("/courses");
+    } catch {
       toast.add({
         title: "Ошибка",
         description: "Не удалось удалить курс",
@@ -176,6 +196,15 @@ export function CoursePreview({ course, canSeeDrafts = false }: { course: Course
     } finally {
       setIsDeleteDialogLoading(false);
     }
+  };
+
+  const submitDeletionRequest = () => {
+    const reason = deleteReason.trim();
+    if (reason.length < 5) {
+      setReasonError("Опишите причину удаления хотя бы в нескольких словах");
+      return;
+    }
+    void deleteCourse(reason);
   };
   return (
     <>
@@ -194,10 +223,55 @@ export function CoursePreview({ course, canSeeDrafts = false }: { course: Course
         )}
         <AlertDialogFooter>
           <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>Отмена</Button>
-          <Button variant="destructive" onClick={deleteCourse} disabled={isDeleteDialogLoading}>{isDeleteDialogLoading ? <Loader2 className="w-4 h-4 inline-block mr-2 animate-spin" /> : "Удалить"}</Button>
+          <Button variant="destructive" onClick={() => void deleteCourse()} disabled={isDeleteDialogLoading}>{isDeleteDialogLoading ? <Loader2 className="w-4 h-4 inline-block mr-2 animate-spin" /> : "Удалить"}</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+    <Dialog
+      open={isReasonDialogOpen}
+      onOpenChange={(open) => {
+        setIsReasonDialogOpen(open);
+        if (!open) setReasonError(null);
+      }}
+    >
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Нужно одобрение администратора</DialogTitle>
+        </DialogHeader>
+        <DialogDescription>
+          На курс записаны студенты или выданы сертификаты. Укажите причину удаления — заявка будет отправлена администратору.
+        </DialogDescription>
+        <div className="grid gap-2">
+          <Label htmlFor="course-delete-reason">Причина удаления</Label>
+          <Textarea
+            id="course-delete-reason"
+            value={deleteReason}
+            onChange={(event) => setDeleteReason(event.target.value)}
+            placeholder="Почему курс нужно удалить"
+            rows={4}
+          />
+          {reasonError ? (
+            <p className="text-sm text-destructive">{reasonError}</p>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsReasonDialogOpen(false)}>
+            Отмена
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={submitDeletionRequest}
+            disabled={isDeleteDialogLoading}
+          >
+            {isDeleteDialogLoading ? (
+              <Loader2 className="mr-2 inline-block size-4 animate-spin" />
+            ) : (
+              "Отправить заявку"
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     <ReportDialog courseId={course.id} type="course" isOpen={isReportOpen} onOpenChange={setIsReportOpen} />
     <Dialog open={isEnrollmentDialogOpen} onOpenChange={setIsEnrollmentDialogOpen}>
       <DialogContent className="max-w-md">

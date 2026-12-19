@@ -9,6 +9,7 @@ import {
   CoursePart,
   UserCourse,
   EnrollmentStatus,
+  CourseDeletionRequest,
 } from "@prisma/client";
 import { readdirSync } from "node:fs";
 import path from "node:path";
@@ -120,6 +121,29 @@ export type CourseRecord = Course & {
   parts?: CoursePartWithLessons[] | null;
 };
 
+export type DeletionRequestDto = CourseDeletionRequest & {
+  course: {
+    name: string;
+    slug: string;
+  }
+  user: {
+    name: string;
+    surname: string;
+    patronymic: string | null;
+  }
+  activeEnrollmentsCount: number;
+  usersCount: number;
+  certificatesCount: number;
+};
+
+export type DeletionRequestListResponse = {
+  items: DeletionRequestDto[];
+  total: number;
+  page: number;
+  limit: number;
+  offset: number;
+  pageCount: number;
+};
 function serializeInstructor(
   instructor: CourseRecord["instructors"][number],
 ): Instructor {
@@ -1001,12 +1025,14 @@ export type CourseDeletionRequestDto = {
   courseId: number;
   requestedById: number;
   status: EnrollmentStatus;
+  reason: string | null;
   createdAt: Date;
 };
 
 export type DeleteCourseResult =
   | {
       requested: false;
+      needsAdminApproval?: false;
       course: NonNullable<
         Awaited<
           ReturnType<
@@ -1014,6 +1040,10 @@ export type DeleteCourseResult =
           >
         >
       >;
+    }
+  | {
+      requested: false;
+      needsAdminApproval: true;
     }
   | {
       requested: true;
@@ -1024,6 +1054,7 @@ export type DeleteCourseResult =
 async function notifyAdminsCourseDeletionRequest(
   course: { id: number; name: string },
   teacherId: number,
+  reason: string,
 ) {
   const teacher = await prisma.user.findUnique({
     where: { id: teacherId },
@@ -1033,7 +1064,7 @@ async function notifyAdminsCourseDeletionRequest(
     .filter(Boolean)
     .join(" ");
   const title = "Заявка на удаление курса";
-  const body = `${teacherName || "Преподаватель"} запросил удаление курса «${course.name}»`;
+  const body = `${teacherName || "Преподаватель"} запросил удаление курса «${course.name}». Причина: ${reason}`;
 
   const admins = await prisma.user.findMany({
     where: { role: "admin", deletedAt: null },
@@ -1064,22 +1095,31 @@ async function notifyAdminsCourseDeletionRequest(
   );
 }
 
+const deletionRequestSelect = {
+  id: true,
+  courseId: true,
+  requestedById: true,
+  status: true,
+  reason: true,
+  createdAt: true,
+} as const;
+
 async function requestCourseDeletion(
   course: { id: number; name: string },
+  reason: string,
   teacherId: number,
 ): Promise<Extract<DeleteCourseResult, { requested: true }>> {
   const existing = await prisma.courseDeletionRequest.findFirst({
     where: { courseId: course.id, status: "pending" },
-    select: {
-      id: true,
-      courseId: true,
-      requestedById: true,
-      status: true,
-      createdAt: true,
-    },
+    select: deletionRequestSelect,
   });
   if (existing) {
-    return { requested: true, alreadyPending: true, request: existing };
+    const updated = await prisma.courseDeletionRequest.update({
+      where: { id: existing.id },
+      data: { reason, requestedById: teacherId },
+      select: deletionRequestSelect,
+    });
+    return { requested: true, alreadyPending: true, request: updated };
   }
 
   const request = await prisma.courseDeletionRequest.create({
@@ -1087,17 +1127,12 @@ async function requestCourseDeletion(
       courseId: course.id,
       requestedById: teacherId,
       status: "pending",
+      reason,
     },
-    select: {
-      id: true,
-      courseId: true,
-      requestedById: true,
-      status: true,
-      createdAt: true,
-    },
+    select: deletionRequestSelect,
   });
 
-  await notifyAdminsCourseDeletionRequest(course, teacherId);
+  await notifyAdminsCourseDeletionRequest(course, teacherId, reason);
   return { requested: true, alreadyPending: false, request };
 }
 
@@ -1113,6 +1148,7 @@ export async function deleteCourse(
     publishedAt: Date | null;
     instructors: { userId: number; role: string }[];
   },
+  reason: string | undefined,
   actor: { id: number; role: Role },
 ): Promise<DeleteCourseResult> {
   const isAdmin = actor.role === "admin";
@@ -1130,7 +1166,10 @@ export async function deleteCourse(
   if (!isDraft && !isAdmin) {
     const blocked = await courseHasStudentFootprint(course.id);
     if (blocked) {
-      return requestCourseDeletion(course, actor.id);
+      if (!reason) {
+        return { requested: false, needsAdminApproval: true };
+      }
+      return requestCourseDeletion(course, reason, actor.id);
     }
   }
 
@@ -1166,6 +1205,226 @@ export async function deleteCourse(
     throw new Error("Курс не найден", { cause: "not_found" });
   }
   return { requested: false, course: deleted };
+}
+
+/**
+ * Администратор отклоняет заявку на удаление курса
+ * и пишет преподавателю, что заявка отклонена.
+ */
+export async function rejectCourseDeletionRequest(
+  requestId: number,
+  adminId: number,
+) {
+  const request = await prisma.courseDeletionRequest.findFirst({
+    where: { id: requestId },
+    include: {
+      course: { select: { id: true, name: true, deletedAt: true } },
+    },
+  });
+  if (!request) {
+    throw new Error("Заявка на удаление не найдена", { cause: "not_found" });
+  }
+  if (request.status !== "pending") {
+    throw new Error("Заявка уже рассмотрена", { cause: "conflict" });
+  }
+  if (request.course.deletedAt) {
+    throw new Error("Курс уже удалён", { cause: "conflict" });
+  }
+
+  const reviewedAt = new Date();
+  const content = `Заявка на удаление курса «${request.course.name}» отклонена администратором.`;
+
+  const [updated, message] = await prisma.$transaction(async (tx) => {
+    const updatedRequest = await tx.courseDeletionRequest.update({
+      where: { id: request.id },
+      data: {
+        status: "dropped",
+        reviewedById: adminId,
+        reviewedAt,
+      },
+    });
+    const createdMessage =
+      request.requestedById === adminId
+        ? null
+        : await tx.message.create({
+            data: {
+              senderId: adminId,
+              receiverId: request.requestedById,
+              content,
+            },
+          });
+    return [updatedRequest, createdMessage] as const;
+  });
+
+  if (message) {
+    await createNotification(
+      request.requestedById,
+      NotificationType.new_message,
+      "Новое сообщение",
+      content,
+      NotificationEntityType.message,
+      message.id,
+    );
+    try {
+      await sendEmailNotification(request.requestedById, {
+        title: "Заявка на удаление курса отклонена",
+        body: content,
+        url: `/user/messages?receiverId=${adminId}`,
+        label: "Открыть чат",
+      });
+    } catch (error) {
+      console.error("Error sending course deletion rejection email:", error);
+    }
+  }
+
+  return updated;
+}
+
+const deletionRequestListInclude = {
+  course: {
+    select: {
+      name: true,
+      slug: true,
+      _count: {
+        select: {
+          enrollmentRequests: {
+            where: { status: { in: ["pending", "enrolled", "in_progress", "completed", "expired"] } },
+          },
+          enrollments: {
+            where: { status: { in: ["enrolled", "in_progress", "completed"] } },
+          },
+        },
+      },
+    },
+  },
+  requestedBy: {
+    select: {
+      name: true,
+      surname: true,
+      patronymic: true,
+    },
+  },
+} satisfies Prisma.CourseDeletionRequestInclude;
+
+async function findDeletionRequestsPage(
+  where: Prisma.CourseDeletionRequestWhereInput,
+  skip: number,
+  take: number,
+  pendingFirst: boolean,
+) {
+  if (!pendingFirst) {
+    return prisma.courseDeletionRequest.findMany({
+      where,
+      skip,
+      take,
+      orderBy: { createdAt: "desc" },
+      include: deletionRequestListInclude,
+    });
+  }
+
+  const pendingWhere: Prisma.CourseDeletionRequestWhereInput = {
+    AND: [where, { status: "pending" }],
+  };
+  const reviewedWhere: Prisma.CourseDeletionRequestWhereInput = {
+    AND: [where, { status: { not: "pending" } }],
+  };
+  const pendingCount = await prisma.courseDeletionRequest.count({
+    where: pendingWhere,
+  });
+  const pendingSkip = Math.min(skip, pendingCount);
+  const pendingTake = Math.max(0, Math.min(take, pendingCount - skip));
+  const reviewedSkip = Math.max(0, skip - pendingCount);
+  const reviewedTake = take - pendingTake;
+
+  const [pendingItems, reviewedItems] = await Promise.all([
+    pendingTake > 0
+      ? prisma.courseDeletionRequest.findMany({
+          where: pendingWhere,
+          skip: pendingSkip,
+          take: pendingTake,
+          orderBy: { createdAt: "desc" },
+          include: deletionRequestListInclude,
+        })
+      : Promise.resolve([]),
+    reviewedTake > 0
+      ? prisma.courseDeletionRequest.findMany({
+          where: reviewedWhere,
+          skip: reviewedSkip,
+          take: reviewedTake,
+          orderBy: { createdAt: "desc" },
+          include: deletionRequestListInclude,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  return [...pendingItems, ...reviewedItems];
+}
+
+export async function listDeletionRequests(query: {
+  page?: string | null;
+  limit?: string | null;
+  offset?: string | null;
+  status?: EnrollmentStatus | null;
+}): Promise<DeletionRequestListResponse> {
+  const { page, limit, offset, status } = query;
+  const parsedLimit = Math.max(1, limit ? parseInt(limit, 10) || 10 : 10);
+  const parsedPage = Math.max(1, page ? parseInt(page, 10) || 1 : 1);
+  const parsedOffset =
+    offset != null && offset !== ""
+      ? Math.max(0, parseInt(offset, 10) || 0)
+      : (parsedPage - 1) * parsedLimit;
+  const where: Prisma.CourseDeletionRequestWhereInput = {
+    status: status ? { equals: status } : undefined,
+  };
+  const total = await prisma.courseDeletionRequest.count({ where });
+  const items = await findDeletionRequestsPage(
+    where,
+    parsedOffset,
+    parsedLimit,
+    status == null,
+  );
+  const courseIds = [...new Set(items.map((item) => item.courseId))];
+  const certificateCountRows =
+    courseIds.length === 0
+      ? []
+      : await prisma.userCourse.groupBy({
+          by: ["courseId"],
+          where: {
+            courseId: { in: courseIds },
+            certificate: { is: { revokedAt: null } },
+          },
+          _count: { _all: true },
+        });
+  const certificatesCountByCourseId = new Map(
+    certificateCountRows.map((row) => [row.courseId, row._count._all]),
+  );
+  const result: DeletionRequestListResponse = {
+    items: items.map((item) => ({
+      id: item.id,
+      courseId: item.courseId,
+      requestedById: item.requestedById,
+      status: item.status,
+      reason: item.reason,
+      reviewedById: item.reviewedById,
+      reviewedAt: item.reviewedAt,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      course: {
+        name: item.course.name,
+        slug: item.course.slug,
+      },
+      user: item.requestedBy,
+      activeEnrollmentsCount: item.course._count.enrollments,
+      usersCount: item.course._count.enrollmentRequests,
+      certificatesCount: certificatesCountByCourseId.get(item.courseId) ?? 0,
+    })),
+    total,
+    page: parsedPage,
+    limit: parsedLimit,
+    offset: parsedOffset,
+    pageCount: Math.max(1, Math.ceil(total / parsedLimit)),
+  };
+  return result;
 }
 
 export async function findCourse(id: string) {
