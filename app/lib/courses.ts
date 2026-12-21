@@ -191,6 +191,7 @@ export const COURSE_SORT_FIELDS = [
   "publishedAt",
   "createdAt",
   "updatedAt",
+  "deletedAt",
   "name",
   "rating",
 ] as const;
@@ -312,8 +313,15 @@ export function buildCourseListArgs(query: CourseListQuery) {
     });
   }
 
+  const deletedFilter: Prisma.CourseWhereInput =
+    query.deleted === "1"
+      ? query.viewerIsAdmin
+        ? { deletedAt: { not: null } }
+        : { id: -1 }
+      : { deletedAt: null };
+
   const where: Prisma.CourseWhereInput = {
-    ...(query.deleted === "1" ? {} : { deletedAt: null }),
+    ...deletedFilter,
     ...(level ? { level } : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(categorySlug ? { category: { slug: categorySlug } } : {}),
@@ -1205,6 +1213,36 @@ export async function deleteCourse(
     throw new Error("Курс не найден", { cause: "not_found" });
   }
   return { requested: false, course: deleted };
+}
+
+/** Восстановить soft-delete курса. Только администратор. */
+export async function restoreCourse(
+  courseId: number,
+  actor: { id: number; role: Role },
+) {
+  if (actor.role !== "admin") {
+    throw new Error("Только администратор может восстановить курс", {
+      cause: "forbidden",
+    });
+  }
+
+  const course = await prisma.course.findFirst({
+    where: { id: courseId },
+    select: { id: true, deletedAt: true },
+  });
+  if (!course) {
+    throw new Error("Курс не найден", { cause: "not_found" });
+  }
+  if (!course.deletedAt) {
+    throw new Error("Курс не удалён", { cause: "conflict" });
+  }
+
+  const restored = await prisma.course.update({
+    where: { id: course.id },
+    data: { deletedAt: null },
+    include: courseSingleInclude,
+  });
+  return restored;
 }
 
 /**

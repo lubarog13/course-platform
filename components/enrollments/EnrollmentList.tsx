@@ -17,7 +17,7 @@ import {
 } from "../ui/card";
 import { EnrollmentStatus } from "@prisma/client";
 import { Button } from "../ui/button";
-import { CheckIcon, XIcon } from "lucide-react";
+import { ArrowUpRightFromSquare, CheckIcon, LinkIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ErrorView from "../layout/error-view";
 import { useRouter } from "next/navigation";
@@ -29,6 +29,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import Link from "next/link";
 
 const statusAdapters: Record<EnrollmentStatus, string> = {
   [EnrollmentStatus.pending]: "Ожидает рассмотрения",
@@ -49,7 +50,7 @@ const cardClasses: Record<EnrollmentStatus, string> = {
 };
 
 
-export default function EnrollmentList({ courseId }: { courseId?: number }) {
+export default function EnrollmentList({ courseId, showPagination = true, onlyPending = false }: { courseId?: number, showPagination?: boolean, onlyPending?: boolean }) {
   const [data, setData] = useState<EnrollmentListResponse | null>(null);
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState<"asc" | "desc">("desc");
@@ -68,6 +69,7 @@ export default function EnrollmentList({ courseId }: { courseId?: number }) {
           page: String(page),
           limit: "9",
           sort: "createdAt",
+          status: onlyPending ? "pending,in_progress" : "",
           order,
           courseId: courseId ? String(courseId) : "",
         });
@@ -207,6 +209,7 @@ export default function EnrollmentList({ courseId }: { courseId?: number }) {
         >
           По дате: {order === "desc" ? "сначала новые" : "сначала старые"}
         </Button>
+        {!showPagination && <Link href="/user/enrollments" className="whitespace-nowrap flex items-center gap-2 text-sm text-muted-foreground">Перейти к заявкам <ArrowUpRightFromSquare className="h-4 w-4" /></Link>}
       </div>
 
       {actionError && (
@@ -303,7 +306,7 @@ export default function EnrollmentList({ courseId }: { courseId?: number }) {
         })}
       </div>
 
-      {pageCount > 1 && (
+      { showPagination && pageCount > 1 && (
         <Pagination>
           <PaginationContent>
             <PaginationItem>

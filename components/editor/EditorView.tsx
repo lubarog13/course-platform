@@ -45,7 +45,7 @@ function createDefaultLesson(overrides?: Partial<LessonFullDto>): LessonFullDto 
   };
 }
 
-function createDefaultCourse(): CourseFullDto {
+function createDefaultCourse(teacherId: number): CourseFullDto {
   return {
     id: -1,
     name: "",
@@ -69,6 +69,7 @@ function createDefaultCourse(): CourseFullDto {
     courseParts: [],
     certificateTemplate: null,
     certificateProgress: 100,
+    teachers:[{id: -1, createdAt: new Date(0), userId: teacherId, courseId: -1, role: "owner", user: {id: teacherId, name: "", surname: "", patronymic: null, email: "", role: "teacher", createdAt: new Date(0), updatedAt: new Date(0), deletedAt: null, userDetails: null, phone: null, emailVerifiedAt: null, signatureId: null, avatarFileId: null}}],
   };
 }
 
@@ -119,7 +120,7 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
                 coursePartId:
                   coursePartIdRaw && /^\d+$/.test(coursePartIdRaw)
                     ? Number(coursePartIdRaw)
-                    : null,
+                    : undefined,
                 sortOrder:
                   sortOrderRaw && /^\d+$/.test(sortOrderRaw)
                     ? Number(sortOrderRaw)
@@ -129,7 +130,7 @@ export default function EditorView({ certificateTemplates }: { certificateTempla
             return;
           }
           if (type === "course") {
-            setCourse(createDefaultCourse());
+            setCourse(createDefaultCourse(userId ?? 0));
             return;
           }
           return;

@@ -55,6 +55,7 @@ export type EnrollmentListQuery = {
   sort?: string | null;
   courseId?: string | number | null;
   userId?: string | number | null;
+  status?: string | null;
 };
 
 export type EnrollmentListResponse = {
@@ -107,6 +108,9 @@ export async function listEnrollments(
   const page = parseEnrollmentListInt(query.page, 1, 1, 10_000);
   const offset = (page - 1) * limit;
   const order = query.order === "asc" ? "asc" : "desc";
+  console.log("query", query);
+  const statuses = query.status != null && query.status !== "" ? query.status.split(",").map((status) => asEnrollmentStatus(status, "status")) : null;
+  console.log("statuses", statuses);
   const sort =
     query.sort === "updatedAt" || query.sort === "createdAt"
       ? query.sort
@@ -137,6 +141,10 @@ export async function listEnrollments(
 
   if (filterCourseId != null) {
     where.courseId = filterCourseId;
+  }
+
+  if (statuses != null) {
+    where.status = { in: statuses };
   }
 
   if (actor.role === "teacher") {

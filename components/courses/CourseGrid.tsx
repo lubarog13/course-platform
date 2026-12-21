@@ -31,7 +31,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from '@/components/ui/button'
-import { ListSortDescending, ListSortAscending } from "lucide-react";
+import { ListSortDescending, ListSortAscending, Plus } from "lucide-react";
+import { useSession } from "next-auth/react";
 
 
 export function CourseGrid({ forceRefresh = false, category = undefined, action = undefined }: {forceRefresh?: boolean, category?: string | undefined, action?: string | undefined}) {
@@ -42,6 +43,7 @@ export function CourseGrid({ forceRefresh = false, category = undefined, action 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pageSize, setPageSize] = useState(9);
+  const {data: session} = useSession();
 
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -253,6 +255,7 @@ export function CourseGrid({ forceRefresh = false, category = undefined, action 
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+    {session?.user?.role === "teacher" && <Button variant="outline" onClick={() => router.push("/editor?type=course")}>Создать курс <Plus /></Button>}
   </div>
 );
 };

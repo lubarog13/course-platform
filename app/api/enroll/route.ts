@@ -157,6 +157,7 @@ export async function GET(request: NextRequest) {
     }
 
     const searchParams = request.nextUrl.searchParams;
+    console.log("searchParams", searchParams);
     const result = await listEnrollments(
       {
         id: Number(session.user.id),
@@ -167,6 +168,7 @@ export async function GET(request: NextRequest) {
         limit: searchParams.get("limit"),
         order: searchParams.get("order"),
         sort: searchParams.get("sort"),
+        status: searchParams.get("status"),
         courseId: searchParams.get("courseId"),
         userId: searchParams.get("userId"),
       },

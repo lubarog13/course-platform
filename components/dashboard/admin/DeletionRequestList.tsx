@@ -67,10 +67,10 @@ export function DeletionRequestList() {
     }, [loadRequests]);
 
     if (error) {
-        return <Empty>
-            <EmptyContent>
-                <EmptyTitle>Ошибка</EmptyTitle>
-                <EmptyDescription>
+        return <Empty className="border border-dashed items-start">
+            <EmptyContent className="items-start">
+                <EmptyTitle className="text-left text-lg font-bold">Ошибка</EmptyTitle>
+                <EmptyDescription className="text-left text-sm text-muted-foreground">
                     {error}
                 </EmptyDescription>
             </EmptyContent>
@@ -108,7 +108,7 @@ export function DeletionRequestList() {
 
     const pageCount = data?.pageCount ?? 1;
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 mt-2 ">
             <h2 
                 className="text-lg font-bold"
             >

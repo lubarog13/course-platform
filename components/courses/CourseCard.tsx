@@ -14,17 +14,20 @@ import { CourseDto, CourseListQuery } from "@/app/lib/courses"
 import { CourseLevelValues } from "@/lib/models"
 import { useRouter } from "next/navigation";
 import { Star, StarOff, StarHalf, Clock, Unlock, Lock } from 'lucide-react';
+import { cn } from "@/lib/utils";
 
 export function CourseCard({
   course,
   action,
   updateFilters,
   isEnrolled,
+  onRestore,
 }: {
   course: CourseDto;
   action?: string;
   updateFilters: (filters: { tag?: string } & CourseListQuery) => void;
   isEnrolled?: boolean;
+  onRestore?: () => void;
 }) {
   const router = useRouter();
   let imageFile: string;
@@ -57,6 +60,10 @@ export function CourseCard({
     router.push(`/course/${course.slug}`);
   }
 
+  function restoreCourse() {
+    onRestore?.();
+  }
+
   return (
     <Card
       className="h-full relative mx-auto w-full max-w-sm pt-0 cursor-pointer"
@@ -66,7 +73,7 @@ export function CourseCard({
       <img
         src={imageFile}
         alt={course.coverFile?.originalName || "Курс обложка"}
-        className="relative z-20 aspect-video w-full object-cover "
+        className={cn("relative z-20 aspect-video w-full object-cover ", course.deletedAt && "bg-muted/50")}
       />
       <CardHeader className="flex flex-col gap-3">
         <CardAction className="flex items-center flex-wrap gap-1">
@@ -76,6 +83,11 @@ export function CourseCard({
             </Badge>
           ) : (
             ""
+          )}
+          {course.deletedAt && (
+            <Badge variant="outline" className="text-xs text-muted-foreground">
+              Удалён {new Date(course.deletedAt).toLocaleDateString("ru-RU")}
+            </Badge>
           )}
           {course.category?.slug && (
             <Badge
@@ -101,7 +113,7 @@ export function CourseCard({
         <CardTitle className="text-lg">{course.name}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col flex-1">
-        {!action && <p className="text-zinc-500 dark:text-zinc-300 text-sm">
+        {action !== "edit" && <p className="text-zinc-500 dark:text-zinc-300 text-sm">
           <span className="underline mr-1">Преподаватель:</span>
           {course.instructors.length > 0
             ? course.instructors
@@ -163,6 +175,15 @@ export function CourseCard({
           }}
         >
           Редактировать
+        </Button>}
+        {action === "restore" && <Button
+          className="flex-1"
+          onClick={(event) => {
+            event.stopPropagation();
+            restoreCourse();
+          }}
+        >
+          Восстановить
         </Button>}
         <div className="flex items-center gap-2">
           {course.rating && course.rating > 0 ? (

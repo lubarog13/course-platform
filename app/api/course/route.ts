@@ -32,6 +32,9 @@ export async function GET(request: NextRequest) {
   if ((forUser || completed) && !session?.user?.id) {
     return NextResponse.json({ error: "Не авторизован" }, { status: 401 });
   }
+  if (params.get("deleted") === "1" && session?.user?.role !== "admin") {
+    return NextResponse.json({ error: "Нет доступа" }, { status: 403 });
+  }
   try {
     const viewerId = session?.user?.id ? Number(session.user.id) : null;
     if (completed) {

@@ -7,6 +7,9 @@ import type { RecentUserDto } from "@/app/lib/user";
 import CertsTable from "./admin/CertsTable";
 import StudentsTable from "./admin/StudentsTable";
 import { DeletionRequestList } from "./admin/DeletionRequestList";
+import { DeletedCoursesList } from "./admin/DeletedCoursesList";
+import EnrollmentList from "../enrollments/EnrollmentList";
+import NoEmailUsersTable from "./admin/NoEmailUsersTable";
 
 const RECENT_DAYS = 100;
 
@@ -156,21 +159,23 @@ export default function AdminDashboard() {
       ) : (
         <CertsTable certs={certs} days={RECENT_DAYS} loading={certsLoading} />
       )}
-      {/*4. Последние активные неодобренные заявки */}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 mt-2 border-t pt-4">
+        <h2 className="text-lg font-medium">Последние активные заявки</h2>
+        <EnrollmentList onlyPending={true}  showPagination={false} />
+      </div>
+      <div className="flex flex-col gap-3 mt-2 border-t pt-4">
         <h2 className="text-lg font-medium">Последние обновленные курсы</h2>
         {/*5. Последние обновленные курсы 10 штук */}
       </div>
-      <div className="flex gap-3">
-        {/* 6. Последние сообщения от пользователей */}
-        {/* 7. Пользователи без подтвержденной учетной записи */}
-      </div>
+      <NoEmailUsersTable />
       <DeletionRequestList />
-      {/* 8. Заявки на запись */}
+      <div className="flex flex-col gap-3 mt-2 border-t pt-4">
+        <h2 className="text-lg font-medium">Активные заявки</h2>
+      <EnrollmentList onlyPending={true} />
+      </div>
       {/* 9. Заявки на продление сроков */}
       {/* 10. Жалобы */}
-      {/* 11. Список удаленных курсов */}
-      {/* 11. Список курсов без владельца */}
+      <DeletedCoursesList />
     </div>
   );
 }
