@@ -813,12 +813,60 @@ export async function createReportMessage(senderId: number, data: ReportMessageC
         senderId,
         receiverId: receiver.id,
         content,
+        tag: 'report',
       },
     });
     result.push(message);
   }
   return result;
 }
+
+export type ReportListResponse = {
+  items: MessageDto[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+};
+
+export async function listReportMessages(
+  viewerId: number,
+  query: { page?: string | null; limit?: string | null } = {},
+): Promise<ReportListResponse> {
+  const parsedLimit = Math.min(
+    50,
+    Math.max(1, query.limit ? parseInt(query.limit, 10) || 10 : 10),
+  );
+  const parsedPage = Math.max(
+    1,
+    query.page ? parseInt(query.page, 10) || 1 : 1,
+  );
+  const where = {
+    tag: "report",
+    receiverId: viewerId,
+    deletedByReceiverAt: null,
+  };
+
+  const [total, messages] = await prisma.$transaction([
+    prisma.message.count({ where }),
+    prisma.message.findMany({
+      where,
+      orderBy: { sentAt: "desc" },
+      skip: (parsedPage - 1) * parsedLimit,
+      take: parsedLimit,
+      include: messageInclude,
+    }),
+  ]);
+
+  return {
+    items: messages.map((message) => serializeMessage(message, viewerId)),
+    total,
+    page: parsedPage,
+    limit: parsedLimit,
+    pageCount: Math.max(1, Math.ceil(total / parsedLimit)),
+  };
+}
+
 
 export async function findMessageForActor(messageId: number, actorId: number) {
   const message = await prisma.message.findFirst({

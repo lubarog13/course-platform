@@ -6,6 +6,7 @@ import { jsonError, prismaErrorResponse } from "@/app/lib/api";
 import {
   createReportMessage,
   parseReportMessageCreateBody,
+  listReportMessages,
 } from "@/app/lib/messages";
 import {
   createNotification,
@@ -74,5 +75,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
     return prismaErrorResponse(error, "Жалоба");
+  }
+}
+
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return jsonError("Не авторизован", 401);
+    }
+    if (session.user.role !== "admin") {
+      return jsonError("Нет доступа", 403);
+    }
+    const messages = await listReportMessages(Number(session.user.id), {
+      page: request.nextUrl.searchParams.get("page"),
+      limit: request.nextUrl.searchParams.get("limit"),
+    });
+    return NextResponse.json(messages, { status: 200 });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.cause === "not_found") {
+        return jsonError(error.message, 404);
+      }
+    }
+    return prismaErrorResponse(error, "Жалобы");
   }
 }

@@ -547,6 +547,7 @@ model Message {
   content             String    @db.Text
   sentAt              DateTime  @default(now()) @map("sent_at") @db.Timestamptz
   read                Boolean   @default(false)
+  tag                 String?   @map("tag")
   deletedBySenderAt   DateTime? @map("deleted_by_sender_at") @db.Timestamptz
   deletedByReceiverAt DateTime? @map("deleted_by_receiver_at") @db.Timestamptz
 

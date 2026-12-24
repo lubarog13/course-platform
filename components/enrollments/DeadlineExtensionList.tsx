@@ -49,7 +49,7 @@ const STATUS_COLORS: Partial<Record<EnrollmentStatus, VariantProps<typeof Badge>
   expired: "destructive",
 };
 
-export default function DeadleneExtensionList() {
+export default function DeadlineExtensionList() {
   const [data, setData] = useState<DeadlineExtensionListResponse | null>(null);
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState<"asc" | "desc">("desc");

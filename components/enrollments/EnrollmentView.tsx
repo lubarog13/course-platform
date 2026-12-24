@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import DeadleneExtensionList from "./DeadleneExtensionList"
+import DeadlineExtensionList from "./DeadlineExtensionList"
 import EnrollmentList from "./EnrollmentList"
 import { useSearchParams } from "next/navigation"
 import { useEffect } from "react"
@@ -38,7 +38,7 @@ export default function EnrollmentView() {
             </ToggleGroup>
             )}
             {selectedTab === "enrollment" && <EnrollmentList />}
-            {selectedTab === "extensions" && <DeadleneExtensionList />}
+            {selectedTab === "extensions" && <DeadlineExtensionList />}
         </div>
     )
 }

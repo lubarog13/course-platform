@@ -10,6 +10,8 @@ import { DeletionRequestList } from "./admin/DeletionRequestList";
 import { DeletedCoursesList } from "./admin/DeletedCoursesList";
 import EnrollmentList from "../enrollments/EnrollmentList";
 import NoEmailUsersTable from "./admin/NoEmailUsersTable";
+import DeadlineExtensionList from "../enrollments/DeadlineExtensionList";
+import ReportsList from "./admin/ReportsList";
 
 const RECENT_DAYS = 100;
 
@@ -173,8 +175,11 @@ export default function AdminDashboard() {
         <h2 className="text-lg font-medium">Активные заявки</h2>
       <EnrollmentList onlyPending={true} />
       </div>
-      {/* 9. Заявки на продление сроков */}
-      {/* 10. Жалобы */}
+      <div className="flex flex-col gap-3 mt-2 border-t pt-4">
+        <h2 className="text-lg font-medium">Заявки на продление сроков</h2>
+        <DeadlineExtensionList />
+      </div>
+      <ReportsList />
       <DeletedCoursesList />
     </div>
   );
