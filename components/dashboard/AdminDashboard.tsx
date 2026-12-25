@@ -8,6 +8,7 @@ import CertsTable from "./admin/CertsTable";
 import StudentsTable from "./admin/StudentsTable";
 import { DeletionRequestList } from "./admin/DeletionRequestList";
 import { DeletedCoursesList } from "./admin/DeletedCoursesList";
+import { RecentUpdatedCoursesList } from "./admin/RecentUpdatedCoursesList";
 import EnrollmentList from "../enrollments/EnrollmentList";
 import NoEmailUsersTable from "./admin/NoEmailUsersTable";
 import DeadlineExtensionList from "../enrollments/DeadlineExtensionList";
@@ -165,10 +166,7 @@ export default function AdminDashboard() {
         <h2 className="text-lg font-medium">Последние активные заявки</h2>
         <EnrollmentList onlyPending={true}  showPagination={false} />
       </div>
-      <div className="flex flex-col gap-3 mt-2 border-t pt-4">
-        <h2 className="text-lg font-medium">Последние обновленные курсы</h2>
-        {/*5. Последние обновленные курсы 10 штук */}
-      </div>
+      <RecentUpdatedCoursesList />
       <NoEmailUsersTable />
       <DeletionRequestList />
       <div className="flex flex-col gap-3 mt-2 border-t pt-4">
